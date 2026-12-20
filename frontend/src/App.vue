@@ -15,7 +15,7 @@ const authStore = useAuthStore();
 const productStore = useProductStore();
 const themeStore = useThemeStore();
 
-const isAdminRoute = computed(() => route.path.startsWith('/admin') || route.path.startsWith('/admin-portal'));
+const isAdminRoute = computed(() => route.path.startsWith('/gzenadmin') || route.path.startsWith('/admin') || route.path.startsWith('/admin-portal'));
 
 onMounted(async () => {
   await authStore.checkAuth();
@@ -36,7 +36,13 @@ onMounted(async () => {
 
     <!-- Main Dynamic Route View -->
     <main class="flex-1">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <Transition name="page-fade" mode="out-in">
+          <div :key="route.path" class="w-full">
+            <component :is="Component" />
+          </div>
+        </Transition>
+      </router-view>
     </main>
 
     <!-- Customer Cart Drawer -->

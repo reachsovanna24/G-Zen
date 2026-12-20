@@ -126,9 +126,9 @@ const openMap = () => {
               alt="G-Zen Store Interior"
               class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
             />
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
-            <div class="absolute bottom-4 left-4 right-4 sm:bottom-8 sm:left-8 sm:right-8">
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-slate-700 mb-2 sm:mb-3 text-[11px] sm:text-xs font-bold text-white">
+            <div class="photo-overlay-scrim absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
+            <div class="keep-white absolute bottom-4 left-4 right-4 sm:bottom-8 sm:left-8 sm:right-8">
+              <div class="photo-overlay-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-slate-700 mb-2 sm:mb-3 text-[11px] sm:text-xs font-bold text-white">
                 <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
                 {{ langStore.t('location.openNow') }}
               </div>
@@ -138,13 +138,13 @@ const openMap = () => {
           </div>
           
           <!-- Stylized Map Placeholder -->
-          <div class="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative h-[220px] sm:h-[320px] bg-slate-900 group cursor-pointer flex items-center justify-center" @click="openMap">
+          <div class="location-map-card rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative h-[220px] sm:h-[320px] bg-slate-900 group cursor-pointer flex items-center justify-center" @click="openMap">
             <!-- Simulated Map Texture -->
-            <div class="absolute inset-0 opacity-20" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');"></div>
-            <div class="absolute inset-0 bg-gradient-to-tr from-emerald-950/80 to-slate-900"></div>
+            <div class="location-map-texture absolute inset-0 opacity-20" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');"></div>
+            <div class="location-map-gradient absolute inset-0 bg-gradient-to-tr from-emerald-950/80 to-slate-900"></div>
             
             <div class="relative z-10 text-center flex flex-col items-center p-4">
-              <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-emerald-500 flex items-center justify-center mb-3 sm:mb-4 shadow-[0_0_30px_rgba(16,185,129,0.5)] group-hover:scale-110 group-hover:rotate-12 transition-all">
+              <div class="location-map-pin w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-emerald-500 flex items-center justify-center mb-3 sm:mb-4 shadow-[0_0_30px_rgba(16,185,129,0.5)] group-hover:scale-110 group-hover:rotate-12 transition-all">
                 <MapPin class="w-6 h-6 sm:w-8 sm:h-8 text-slate-950" />
               </div>
               <h3 class="text-lg sm:text-xl font-bold text-white">{{ langStore.t('location.viewOnGoogleMaps') }}</h3>

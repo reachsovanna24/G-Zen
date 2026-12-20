@@ -1,9 +1,10 @@
 const bakongService = require('../services/bakongService');
+const emailService = require('../services/emailService');
 const { orderService, productService } = require('../services/dataService');
 const { Order } = require('../models');
 
-// Phnom Penh District Delivery fee table
-const DISTRICT_FEES = {
+// Phnom Penh District & Cambodia Province Delivery Fee Tables
+const PHNOM_PENH_FEES = {
   'Toul Kork': 1.5,
   'BKK1 (Boeung Keng Kang)': 1.5,
   'Daun Penh': 1.5,
@@ -14,8 +15,50 @@ const DISTRICT_FEES = {
   'Meanchey': 2.0,
   'Russey Keo': 2.5,
   'Dangkao': 3.0,
-  'Other / Express': 3.0,
+  'Chbar Ampov': 2.5,
+  'Por Sen Chey': 2.5,
+  'Kamboul': 3.0,
+  'Other / Express': 2.5,
 };
+
+const CAMBODIA_PROVINCES = [
+  'Siem Reap',
+  'Battambang',
+  'Preah Sihanouk (Sihanoukville)',
+  'Kandal (Ta Khmau)',
+  'Kampong Cham',
+  'Kampot',
+  'Kep',
+  'Takeo',
+  'Banteay Meanchey (Poipet)',
+  'Prey Veng',
+  'Svay Rieng',
+  'Kampong Speu',
+  'Kampong Chhnang',
+  'Kampong Thom',
+  'Pursat',
+  'Kratie',
+  'Koh Kong',
+  'Tboung Khmum',
+  'Pailin',
+  'Stung Treng',
+  'Preah Vihear',
+  'Oddar Meanchey',
+  'Mondulkiri',
+  'Ratanakiri',
+];
+
+const NATIONWIDE_PROVINCE_FEE = 2.5;
+const DISTRICT_FEES = {
+  ...PHNOM_PENH_FEES,
+  ...Object.fromEntries(CAMBODIA_PROVINCES.map((p) => [p, NATIONWIDE_PROVINCE_FEE])),
+};
+
+function calculateDeliveryFee(district, deliveryMethod) {
+  if (deliveryMethod === 'Store Pickup') return 0;
+  if (deliveryMethod === 'VET Express' || deliveryMethod === 'J&T Express') return NATIONWIDE_PROVINCE_FEE;
+  return DISTRICT_FEES[district] !== undefined ? DISTRICT_FEES[district] : 2.0;
+}
 
 exports.createOrder = async (req, res) => {
   try {
@@ -23,6 +66,7 @@ exports.createOrder = async (req, res) => {
       items,
       shippingAddress,
       paymentMethod,
+      deliveryMethod: bodyDeliveryMethod,
       transactionRef,
       notes,
     } = req.body;
@@ -32,8 +76,12 @@ exports.createOrder = async (req, res) => {
     }
 
     if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.phone || !shippingAddress.district) {
-      return res.status(400).json({ success: false, message: 'Full shipping address including Phnom Penh district is required.' });
+      return res.status(400).json({ success: false, message: 'Full shipping address and delivery location in Cambodia are required.' });
     }
+
+    const deliveryMethod = shippingAddress.deliveryMethod
+      || bodyDeliveryMethod
+      || (CAMBODIA_PROVINCES.includes(shippingAddress.district) ? 'VET Express' : 'Phnom Penh Express');
 
     // Validate items and calculate subtotal
     let subtotal = 0;
@@ -59,9 +107,16 @@ exports.createOrder = async (req, res) => {
       });
     }
 
-    // Calculate delivery fee
-    const deliveryFee = DISTRICT_FEES[shippingAddress.district] !== undefined ? DISTRICT_FEES[shippingAddress.district] : 2.0;
+    const receiptEmail = (shippingAddress.receiptEmail || shippingAddress.email || (req.user ? req.user.email : '') || '').trim().toLowerCase();
+
+    // Calculate delivery fee based on courier method & location
+    const deliveryFee = calculateDeliveryFee(shippingAddress.district, deliveryMethod);
     const totalAmount = parseFloat((subtotal + deliveryFee).toFixed(2));
+    const normalizedShippingAddress = {
+      ...shippingAddress,
+      deliveryMethod,
+      ...(receiptEmail ? { receiptEmail } : {}),
+    };
 
     // Order number generation
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -84,31 +139,61 @@ exports.createOrder = async (req, res) => {
       }
     }
 
-    const order = await orderService.createOrder({
+    let order = await orderService.createOrder({
       orderNumber,
       userId: req.user ? req.user.id : null,
-      guestInfo: !req.user ? { fullName: shippingAddress.fullName, phone: shippingAddress.phone } : null,
+      guestInfo: !req.user
+        ? {
+            fullName: normalizedShippingAddress.fullName,
+            phone: normalizedShippingAddress.phone,
+            ...(receiptEmail ? { email: receiptEmail } : {}),
+          }
+        : null,
       items: validatedItems,
       subtotal,
       deliveryFee,
       totalAmount,
-      shippingAddress,
+      shippingAddress: normalizedShippingAddress,
       paymentMethod: paymentMethod || 'KHQR',
       paymentStatus: (paymentMethod === 'ABA Bank') ? 'Paid' : 'Pending',
       transactionRef: transactionRef || (khqrData ? `BAKONG-${khqrData.md5.slice(0, 8).toUpperCase()}` : null),
       khqrMd5: khqrData ? khqrData.md5 : null,
       khqrString: khqrData ? khqrData.qrString : null,
       khqrImage: khqrData ? khqrData.qrImage : null,
-      khqrDeeplink: khqrData ? khqrData.deeplink : null,
+      khqrDeeplink: khqrData ? (khqrData.bakongScheme || khqrData.deeplink) : null,
       status: 'Pending',
       notes: notes || '',
     });
+
+    // Send digital email receipt automatically on order creation
+    let receiptNotification = null;
+    try {
+      receiptNotification = await emailService.sendOrderReceiptEmail(order, {
+        recipientEmail: receiptEmail,
+        isPaymentConfirmation: order.paymentStatus === 'Paid',
+      });
+      if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
+        const updatedShipping = {
+          ...(order.shippingAddress || {}),
+          receiptEmail: receiptNotification.recipientEmail || receiptEmail || '',
+          receiptSent: Boolean(receiptNotification.sent),
+          receiptMode: receiptNotification.mode || 'preview',
+          receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
+          receiptPreviewUrl: receiptNotification.previewUrl || null,
+        };
+        const persisted = await orderService.updateOrder(order.id, { shippingAddress: updatedShipping });
+        if (persisted) order = persisted;
+      }
+    } catch (mailErr) {
+      console.warn('[Order Controller] Receipt email warning:', mailErr.message);
+    }
 
     return res.status(201).json({
       success: true,
       message: 'Order placed successfully! Thank you for shopping with G-Zen Phone Store.',
       order,
-      khqr: khqrData,
+      khqr: bakongService.sanitizePublicKhqr(khqrData),
+      receiptNotification,
     });
   } catch (error) {
     console.error('Create order error:', error);
@@ -160,16 +245,42 @@ exports.updateOrderStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
 
-    const updated = await orderService.updateOrder(id, {
+    let updated = await orderService.updateOrder(id, {
       status: status || order.status,
       paymentStatus: paymentStatus || order.paymentStatus,
       notes: notes !== undefined ? notes : order.notes,
     });
 
+    let receiptNotification = null;
+    const paymentJustConfirmed = paymentStatus === 'Paid' && order.paymentStatus !== 'Paid';
+    const orderProgressed = status && status !== order.status && ['QC Testing', 'Out for Delivery', 'Delivered'].includes(status);
+
+    if (paymentJustConfirmed || orderProgressed) {
+      try {
+        receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
+          isPaymentConfirmation: updated.paymentStatus === 'Paid',
+        });
+        if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
+          const updatedShipping = {
+            ...(updated.shippingAddress || {}),
+            receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
+            receiptSent: Boolean(receiptNotification.sent),
+            receiptMode: receiptNotification.mode || 'preview',
+            receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
+            receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
+          };
+          updated = await orderService.updateOrder(updated.id, { shippingAddress: updatedShipping }) || updated;
+        }
+      } catch (mailErr) {
+        console.warn('[Order Controller] Admin confirmation receipt warning:', mailErr.message);
+      }
+    }
+
     return res.status(200).json({
       success: true,
       message: `Order status updated to "${updated.status}".`,
       order: updated,
+      receiptNotification,
     });
   } catch (error) {
     console.error('Update order status error:', error);
@@ -376,12 +487,32 @@ exports.verifyOrderPayment = async (req, res) => {
         settlementData: settlement.data,
       });
 
+      let receiptNotification = null;
+      try {
+        receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
+          isPaymentConfirmation: true,
+        });
+        if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
+          await orderService.updateOrder(updated.id, {
+            shippingAddress: {
+              ...(updated.shippingAddress || {}),
+              receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
+              receiptSent: Boolean(receiptNotification.sent),
+              receiptMode: receiptNotification.mode || 'preview',
+              receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
+              receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
+            },
+          });
+        }
+      } catch {}
+
       return res.status(200).json({
         success: true,
         paid: true,
         status: 'PAID',
         order: updated,
         settlement: settlement.data,
+        receiptNotification,
         message: 'Payment verified and auto-confirmed on NBC ledger!',
       });
     }
@@ -429,12 +560,32 @@ exports.simulateOrderPayment = async (req, res) => {
       settlementData: mockSettlement,
     });
 
+    let receiptNotification = null;
+    try {
+      receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
+        isPaymentConfirmation: true,
+      });
+      if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
+        await orderService.updateOrder(updated.id, {
+          shippingAddress: {
+            ...(updated.shippingAddress || {}),
+            receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
+            receiptSent: Boolean(receiptNotification.sent),
+            receiptMode: receiptNotification.mode || 'preview',
+            receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
+            receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
+          },
+        });
+      }
+    } catch {}
+
     return res.status(200).json({
       success: true,
       paid: true,
       status: 'PAID',
       order: updated,
       settlement: mockSettlement,
+      receiptNotification,
       message: 'Simulated payment verified and auto-confirmed successfully on NBC ledger.',
     });
   } catch (error) {
@@ -461,7 +612,7 @@ exports.generateOrderKhqr = async (req, res) => {
       return res.status(200).json({
         success: true,
         order,
-        khqr: {
+        khqr: bakongService.sanitizePublicKhqr({
           md5: order.khqrMd5,
           qrString: order.khqrString,
           qrImage: order.khqrImage,
@@ -470,7 +621,7 @@ exports.generateOrderKhqr = async (req, res) => {
           currency: 'USD',
           billNumber: order.orderNumber,
           expiresInSeconds: 180,
-        }
+        })
       });
     }
 
@@ -485,18 +636,91 @@ exports.generateOrderKhqr = async (req, res) => {
       khqrMd5: khqr.md5,
       khqrString: khqr.qrString,
       khqrImage: khqr.qrImage,
-      khqrDeeplink: khqr.deeplink,
+      khqrDeeplink: khqr.bakongScheme || khqr.deeplink,
     });
 
     return res.status(200).json({
       success: true,
       order: updated,
-      khqr: {
+      khqr: bakongService.sanitizePublicKhqr({
         ...khqr,
         expiresInSeconds: 180,
-      },
+      }),
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to generate order KHQR: ' + error.message });
+  }
+};
+
+/**
+ * Render printable HTML purchase receipt for an order
+ */
+exports.getOrderReceiptHtml = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const order = await orderService.findOrder(id);
+    if (!order) {
+      return res.status(404).send('<h2>Order receipt not found.</h2>');
+    }
+    const config = await emailService.getStoreAndMailConfig();
+    const recipientEmail = await emailService.resolveRecipientEmail(order);
+    const html = emailService.renderOrderReceiptHtml(order, config, { recipientEmail });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(html);
+  } catch (error) {
+    return res.status(500).send(`<h2>Failed to render receipt: ${error.message}</h2>`);
+  }
+};
+
+/**
+ * Resend digital receipt email for an existing order (optionally to an updated email)
+ */
+exports.resendOrderReceipt = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { email } = req.body || {};
+    let order = await orderService.findOrder(id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    const requestedEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : '';
+    if (requestedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail)) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid email address.' });
+    }
+
+    const receiptNotification = await emailService.sendOrderReceiptEmail(order, {
+      recipientEmail: requestedEmail || undefined,
+      isPaymentConfirmation: order.paymentStatus === 'Paid',
+      throwOnSmtpError: true,
+    });
+
+    if (!receiptNotification.recipientEmail) {
+      return res.status(400).json({
+        success: false,
+        message: 'No customer email found on this order. Please enter a recipient email address first.',
+      });
+    }
+
+    const updatedShipping = {
+      ...(order.shippingAddress || {}),
+      receiptEmail: receiptNotification.recipientEmail || requestedEmail || order.shippingAddress?.receiptEmail || '',
+      receiptSent: Boolean(receiptNotification.sent),
+      receiptMode: receiptNotification.mode || 'preview',
+      receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
+      receiptPreviewUrl: receiptNotification.previewUrl || order.shippingAddress?.receiptPreviewUrl || null,
+    };
+
+    order = await orderService.updateOrder(order.id, { shippingAddress: updatedShipping }) || order;
+
+    return res.status(200).json({
+      success: true,
+      order,
+      receiptNotification,
+      message: receiptNotification.message,
+    });
+  } catch (error) {
+    console.error('Resend receipt error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to resend receipt email: ' + error.message });
   }
 };

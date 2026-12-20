@@ -8,6 +8,7 @@ router.get('/', settingsController.getSettings);
 
 // Admin-only routes
 router.put('/', verifyToken, requireAdmin, settingsController.updateSettings);
+router.post('/test-email', verifyToken, requireAdmin, settingsController.testEmailReceipt);
 router.post('/reset-database', verifyToken, requireAdmin, settingsController.resetDatabase);
 
 module.exports = router;

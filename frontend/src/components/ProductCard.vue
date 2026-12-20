@@ -27,7 +27,8 @@ const goToProduct = () => {
 };
 
 const handleImgError = (e) => {
-  e.target.src = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop&q=80';
+  e.target.onerror = null;
+  e.target.src = 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80';
 };
 
 const discountPercent = computed(() => {
@@ -88,7 +89,7 @@ const toggleFav = () => {
         : 'bg-slate-900/70 backdrop-blur-sm text-slate-400 hover:text-red-400 hover:bg-slate-800/90 border border-slate-700/60'"
       :title="isFavorited ? (langStore.isKhmer ? 'លុបចេញពីទំនិញពេញចិត្ត' : 'Remove from Favorites') : (langStore.isKhmer ? 'បន្ថែមទៅទំនិញពេញចិត្ត' : 'Add to Favorites')"
     >
-      <Heart class="w-4 h-4" :class="isFavorited ? 'fill-white' : ''" />
+      <Heart class="w-4 h-4 transition-transform duration-200" :class="isFavorited ? 'fill-white animate-heart-pop' : ''" />
     </button>
 
     <!-- Image Container with Quick View & Cart Actions on Hover -->
@@ -102,11 +103,11 @@ const toggleFav = () => {
       />
 
       <!-- Hover Overlay with Actions -->
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-4 gap-2">
+      <div class="product-hover-overlay absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-4 gap-2">
         <!-- Quick View Button -->
         <button 
           @click.stop="productStore.openQuickView(product)"
-          class="w-full py-2 rounded-xl bg-slate-900/90 backdrop-blur-sm text-slate-100 text-xs font-semibold hover:bg-white/20 transition-colors flex items-center justify-center gap-2 border border-slate-700/60 cursor-pointer"
+          class="product-quickview-btn w-full py-2 rounded-xl bg-slate-900/90 backdrop-blur-sm text-slate-100 text-xs font-semibold hover:bg-white/20 transition-colors flex items-center justify-center gap-2 border border-slate-700/60 cursor-pointer"
         >
           <Eye class="w-3.5 h-3.5" />
           <span>{{ langStore.t('common.quickView') }}</span>
@@ -206,7 +207,7 @@ const toggleFav = () => {
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-red-400 border border-slate-700'"
               :title="isFavorited ? (langStore.isKhmer ? 'លុបចេញពីទំនិញពេញចិត្ត' : 'Remove from Favorites') : (langStore.isKhmer ? 'បន្ថែមទៅទំនិញពេញចិត្ត' : 'Add to Favorites')"
             >
-              <Heart class="w-4 h-4" :class="isFavorited ? 'fill-red-400' : ''" />
+              <Heart class="w-4 h-4 transition-transform duration-200" :class="isFavorited ? 'fill-red-400 animate-heart-pop' : ''" />
             </button>
 
             <!-- Add to Cart -->

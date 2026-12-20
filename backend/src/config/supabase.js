@@ -24,18 +24,39 @@ const getHeaders = (customHeaders = {}) => ({
   ...customHeaders,
 });
 
+const SUPABASE_QUERY_TIMEOUT_MS = 2500;
+const SUPABASE_COOLDOWN_MS = 60000;
+let supabaseCooldownUntil = 0;
+
+function isCircuitOpen() {
+  return Date.now() < supabaseCooldownUntil;
+}
+
+function tripCircuit(reason) {
+  const wasClosed = !isCircuitOpen();
+  supabaseCooldownUntil = Date.now() + SUPABASE_COOLDOWN_MS;
+  if (wasClosed) {
+    console.warn(`[Supabase] Cloud unreachable (${reason}) — using fast SQLite fallback for 60s.`);
+  }
+}
+
+function resetCircuit() {
+  supabaseCooldownUntil = 0;
+}
+
 /**
  * Lightweight, zero-dependency Supabase Query Builder
  * Compatible with Node.js built-in fetch
  */
 class SupabaseQueryBuilder {
-  constructor(table) {
+  constructor(table, options = {}) {
     this.table = table;
     this.url = `${SUPABASE_URL}/rest/v1/${table}`;
     this.queryParams = [];
     this.method = 'GET';
     this.body = null;
     this.headers = getHeaders();
+    this.bypassCircuit = Boolean(options.bypassCircuit);
   }
 
   select(columns = '*') {
@@ -96,6 +117,14 @@ class SupabaseQueryBuilder {
   }
 
   async execute() {
+    if (!this.bypassCircuit && isCircuitOpen()) {
+      return {
+        data: null,
+        error: { message: 'Supabase cooldown active; using local SQLite store.' },
+        status: 503,
+      };
+    }
+
     const fullUrl = this.queryParams.length 
       ? `${this.url}?${this.queryParams.join('&')}` 
       : this.url;
@@ -105,7 +134,7 @@ class SupabaseQueryBuilder {
         method: this.method,
         headers: this.headers,
         body: this.body,
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(SUPABASE_QUERY_TIMEOUT_MS),
       });
 
       const contentType = response.headers.get('content-type') || '';
@@ -117,6 +146,9 @@ class SupabaseQueryBuilder {
       }
 
       if (!response.ok) {
+        if (response.status >= 500) {
+          tripCircuit(`HTTP ${response.status}`);
+        }
         return {
           data: null,
           error: data || { message: `Supabase returned HTTP ${response.status}` },
@@ -124,8 +156,10 @@ class SupabaseQueryBuilder {
         };
       }
 
+      resetCircuit();
       return { data, error: null, status: response.status };
     } catch (err) {
+      tripCircuit(err.message);
       return {
         data: null,
         error: { message: err.message },
@@ -146,23 +180,96 @@ class SupabaseQueryBuilder {
 const supabase = {
   url: SUPABASE_URL,
   key: SUPABASE_KEY,
+  resetCircuit,
 
-  from(table) {
-    return new SupabaseQueryBuilder(table);
+  from(table, options) {
+    return new SupabaseQueryBuilder(table, options);
   },
 
   async rpc(functionName, params = {}) {
+    if (isCircuitOpen()) {
+      return { data: null, error: { message: 'Supabase cooldown active' } };
+    }
     try {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(params),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(SUPABASE_QUERY_TIMEOUT_MS),
       });
       const data = await response.json();
+      resetCircuit();
       return { data, error: !response.ok ? data : null };
     } catch (err) {
+      tripCircuit(err.message);
       return { data: null, error: { message: err.message } };
+    }
+  },
+
+  /**
+   * Invoke a Supabase Edge Function (e.g. send-receipt)
+   */
+  async invokeFunction(functionName = 'send-receipt', payload = {}, options = {}) {
+    const cleanName = String(functionName || 'send-receipt').replace(/^\/+/, '');
+    const customUrl = options.functionUrl && String(options.functionUrl).trim();
+    const endpoint = customUrl || `${SUPABASE_URL}/functions/v1/${cleanName}`;
+    const bearer = (options.bearerToken && String(options.bearerToken).trim()) || SUPABASE_KEY;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${bearer}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(options.timeoutMs || 8000),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await response.json()
+        : { message: await response.text() };
+
+      if (!response.ok) {
+        return {
+          data: null,
+          error: data || { message: `Edge Function returned HTTP ${response.status}` },
+          status: response.status,
+          endpoint,
+        };
+      }
+
+      resetCircuit();
+      return { data, error: null, status: response.status, endpoint };
+    } catch (err) {
+      return {
+        data: null,
+        error: { message: err.message || 'Could not reach Supabase Edge Function.' },
+        status: 503,
+        endpoint,
+      };
+    }
+  },
+
+  /**
+   * Record email receipt audit log inside Supabase PostgreSQL (email_receipts table)
+   */
+  async logEmailReceipt(entry = {}) {
+    try {
+      return await this.from('email_receipts').insert({
+        order_number: entry.orderNumber || 'UNKNOWN',
+        recipient_email: entry.recipientEmail || '',
+        receipt_type: entry.receiptType || 'order_receipt',
+        provider: entry.provider || 'supabase',
+        delivery_status: entry.status || 'sent',
+        external_id: entry.externalId || null,
+        error_message: entry.errorMessage || null,
+        sent_at: entry.status === 'sent' ? new Date().toISOString() : null,
+      });
+    } catch {
+      return { data: null, error: null };
     }
   },
 
@@ -174,8 +281,11 @@ const supabase = {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/`, {
         method: 'GET',
         headers: getHeaders(),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(4000),
       });
+      if (response.status < 500) {
+        resetCircuit();
+      }
       return {
         connected: response.status < 500,
         status: response.status,
@@ -183,6 +293,7 @@ const supabase = {
         authHeaderPresent: Boolean(SUPABASE_KEY),
       };
     } catch (err) {
+      tripCircuit(err.message);
       return {
         connected: false,
         error: err.message,

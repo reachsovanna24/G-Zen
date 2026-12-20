@@ -1,7 +1,7 @@
 
 <script setup>
 import { useLanguageStore } from '../stores/languageStore';
-import { Smartphone, MapPin, Phone, Clock, Mail, ShieldCheck, Truck, RefreshCw, Send } from 'lucide-vue-next';
+import { MapPin, Phone, Clock, Mail, ShieldCheck, Truck, RefreshCw, Send } from 'lucide-vue-next';
 
 const langStore = useLanguageStore();
 </script>
@@ -12,17 +12,17 @@ const langStore = useLanguageStore();
       <!-- Trust Badges Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 pb-8 sm:pb-12 border-b border-slate-800">
         <div class="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
             <Truck class="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <div class="text-slate-100 font-semibold text-xs sm:text-sm">{{ langStore.isKhmer ? 'ដឹកជញ្ជូនរហ័ស 1 ម៉ោង' : '1-Hour PP Express' }}</div>
-            <div class="text-[11px] sm:text-xs text-slate-400">{{ langStore.isKhmer ? 'ទួលគោក, BKK1, ដូនពេញ' : 'Toul Kork, BKK1, Daun Penh' }}</div>
+            <div class="text-slate-100 font-semibold text-xs sm:text-sm">{{ langStore.isKhmer ? 'ដឹកជញ្ជូនទូទាំងកម្ពុជា' : 'Cambodia Nationwide' }}</div>
+            <div class="text-[11px] sm:text-xs text-slate-400">{{ langStore.isKhmer ? 'PP 1 ម៉ោង • VET Express • J&T' : 'PP 1-Hour • VET Express • J&T' }}</div>
           </div>
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
             <ShieldCheck class="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
@@ -32,7 +32,7 @@ const langStore = useLanguageStore();
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
             <RefreshCw class="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
@@ -42,7 +42,7 @@ const langStore = useLanguageStore();
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-900/60 border border-slate-800/60">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
             <Send class="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
@@ -56,11 +56,10 @@ const langStore = useLanguageStore();
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 sm:gap-10 py-8 sm:py-12">
         <!-- Brand Info -->
         <div class="lg:col-span-2 space-y-4">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center text-white shrink-0">
-              <Smartphone class="w-5 h-5" />
-            </div>
-            <span class="text-xl sm:text-2xl font-extrabold text-slate-100 tracking-tight">G-ZEN PHONE STORE</span>
+          <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl font-black tracking-tighter text-slate-100 brand-logo-text">G-ZEN</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse"></span>
+            <span class="text-xs font-bold text-emerald-400 tracking-widest uppercase ml-1">PHONE STORE</span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400 leading-relaxed pr-0 sm:pr-6">
             {{ langStore.t('footer.about') }}
@@ -69,6 +68,8 @@ const langStore = useLanguageStore();
             <span class="text-xs font-semibold text-slate-300">{{ langStore.t('footer.acceptedPayment') }}</span>
             <span class="badge-khqr text-[11px] font-bold">KHQR Bakong</span>
             <span class="badge-aba text-[11px] font-bold">ABA Bank</span>
+            <span class="badge-vet text-[11px] font-bold">VET Express</span>
+            <span class="badge-jt text-[11px] font-bold">J&T Express</span>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/50">{{ langStore.isKhmer ? 'ទូទាត់ប្រាក់ពេលទំនិញដល់' : 'Cash on Delivery' }}</span>
           </div>
         </div>

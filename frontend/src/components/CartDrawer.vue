@@ -23,15 +23,16 @@ const getCategoryLabel = (category) => {
 </script>
 
 <template>
-  <div v-if="cartStore.isCartOpen" class="fixed inset-0 z-50 overflow-hidden">
-    <!-- Backdrop -->
-    <div 
-      class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
-      @click="cartStore.closeCart"
-    ></div>
+  <Transition name="drawer-right" :duration="300">
+    <div v-if="cartStore.isCartOpen" class="fixed inset-0 z-50 overflow-hidden">
+      <!-- Backdrop: Clean transparent overlay with gentle frosted glass blur so the page behind stays clearly visible -->
+      <div 
+        class="cart-drawer-backdrop absolute inset-0 cursor-pointer"
+        @click="cartStore.closeCart"
+      ></div>
 
-    <div class="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-      <div class="w-screen max-w-full sm:max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
+      <div class="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
+        <div class="cart-drawer-panel w-screen max-w-full sm:max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
         <!-- Drawer Header -->
         <div class="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -116,19 +117,35 @@ const getCategoryLabel = (category) => {
 
         <!-- Drawer Footer with Phnom Penh District Selector & Subtotal -->
         <div v-if="cartStore.items.length > 0" class="p-4 sm:p-6 border-t border-slate-800 bg-slate-950/70 space-y-4">
-          <!-- Phnom Penh Delivery District Selector -->
+          <!-- Phnom Penh & Cambodia Delivery Location Selector -->
           <div>
-            <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-1.5">
-              <MapPin class="w-3.5 h-3.5 text-emerald-400" />
-              <span>{{ langStore.t('cart.deliveryDistrict') }}</span>
-            </label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <MapPin class="w-3.5 h-3.5 text-emerald-400" />
+                <span>{{ langStore.t('checkout.districtPhnomPenh') }}</span>
+              </label>
+              <span
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                :class="cartStore.deliveryMethod === 'VET Express' ? 'badge-vet' : cartStore.deliveryMethod === 'J&T Express' ? 'badge-jt' : cartStore.deliveryMethod === 'Store Pickup' ? 'badge-pickup' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'"
+              >
+                {{ cartStore.deliveryMethod }}
+              </span>
+            </div>
             <select 
-              v-model="cartStore.selectedDistrict"
+              :value="cartStore.selectedDistrict"
+              @change="cartStore.setDistrict($event.target.value)"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-emerald-500"
             >
-              <option v-for="district in cartStore.districts" :key="district" :value="district">
-                {{ district }}
-              </option>
+              <optgroup :label="langStore.t('checkout.phnomPenhGroup')">
+                <option v-for="district in cartStore.phnomPenhDistricts" :key="district" :value="district">
+                  {{ district }}
+                </option>
+              </optgroup>
+              <optgroup :label="langStore.t('checkout.provincesGroup')">
+                <option v-for="prov in cartStore.cambodiaProvinces" :key="prov" :value="prov">
+                  {{ prov }} (VET / J&T)
+                </option>
+              </optgroup>
             </select>
           </div>
 
@@ -139,8 +156,8 @@ const getCategoryLabel = (category) => {
               <span class="font-medium text-slate-200">${{ cartStore.subtotal.toLocaleString() }}</span>
             </div>
             <div class="flex justify-between text-slate-400">
-              <span>{{ langStore.t('cart.deliveryFee') }}</span>
-              <span class="font-medium text-emerald-400">${{ cartStore.deliveryFee.toFixed(2) }}</span>
+              <span>{{ langStore.t('cart.deliveryFee') }} ({{ cartStore.deliveryMethod }})</span>
+              <span class="font-medium text-emerald-400">{{ cartStore.deliveryFee === 0 ? (langStore.isKhmer ? 'ឥតគិតថ្លៃ ($0.00)' : 'FREE ($0.00)') : `$${cartStore.deliveryFee.toFixed(2)}` }}</span>
             </div>
             <div class="flex justify-between text-base font-bold text-slate-100 pt-2 border-t border-slate-800">
               <span>{{ langStore.t('cart.total') }}</span>
@@ -150,13 +167,14 @@ const getCategoryLabel = (category) => {
 
           <button 
             @click="proceedToCheckout"
-            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm shadow-glow flex items-center justify-center gap-2 transition-all cursor-pointer"
+            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm shadow-glow flex items-center justify-center gap-2 transition-all active:scale-[0.98] group cursor-pointer"
           >
             <span>{{ langStore.t('cart.proceedToCheckout') }}</span>
-            <ArrowRight class="w-4 h-4" />
+            <ArrowRight class="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
         </div>
       </div>
     </div>
-  </div>
+    </div>
+  </Transition>
 </template>

@@ -46,6 +46,16 @@ const routes = [
     component: () => import('../views/OrderSuccessView.vue'),
   },
   {
+    path: '/profile',
+    name: 'Profile',
+    component: () => import('../views/ProfileView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/customer/profile',
+    redirect: '/profile',
+  },
+  {
     path: '/my-orders',
     name: 'MyOrders',
     component: () => import('../views/MyOrdersView.vue'),
@@ -74,28 +84,36 @@ const routes = [
   },
 
   // ==========================================
-  // SECURE ADMINISTRATOR PORTAL ROUTES (ROOT: /admin-portal)
+  // SECURE ADMINISTRATOR PORTAL ROUTES (ROOT: /gzenadmin)
   // ==========================================
   {
-    path: '/admin-portal',
+    path: '/gzenadmin',
     name: 'AdminPortal',
     component: () => import('../views/AdminView.vue'),
     meta: { requiresAdmin: true },
   },
   {
-    path: '/admin-portal/login',
+    path: '/gzenadmin/login',
     name: 'AdminLogin',
     component: () => import('../views/AdminLoginView.vue'),
   },
 
   // Aliases for compatibility & clean redirects
   {
+    path: '/admin-portal',
+    redirect: '/gzenadmin',
+  },
+  {
+    path: '/admin-portal/login',
+    redirect: '/gzenadmin/login',
+  },
+  {
     path: '/admin',
-    redirect: '/admin-portal',
+    redirect: '/gzenadmin',
   },
   {
     path: '/admin/login',
-    redirect: '/admin-portal/login',
+    redirect: '/gzenadmin/login',
   },
 
   // Catch-all 404 handler
@@ -116,13 +134,13 @@ const router = createRouter({
 // Strict Route Guards: Complete separation of Customer and Admin roots
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore();
-  const isAdminRoot = to.path.startsWith('/admin-portal') || to.path.startsWith('/admin');
-  const isAdminLogin = to.path === '/admin-portal/login' || to.path === '/admin/login';
+  const isAdminRoot = to.path.startsWith('/gzenadmin') || to.path.startsWith('/admin-portal') || to.path.startsWith('/admin');
+  const isAdminLogin = to.path === '/gzenadmin/login' || to.path === '/admin-portal/login' || to.path === '/admin/login';
 
   // 1. If accessing dedicated Admin Login:
   if (isAdminLogin) {
     if (authStore.isAuthenticated && authStore.isAdmin) {
-      return next({ path: '/admin-portal' });
+      return next({ path: '/gzenadmin' });
     }
     return next();
   }
@@ -131,7 +149,7 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAdmin || (isAdminRoot && !isAdminLogin)) {
     if (!authStore.isAuthenticated) {
       // Direct unauthorized visitors strictly to dedicated Admin Login gateway
-      return next({ path: '/admin-portal/login', query: { redirect: to.fullPath } });
+      return next({ path: '/gzenadmin/login', query: { redirect: to.fullPath } });
     }
     if (!authStore.isAdmin) {
       // Logged in as regular customer -> strictly forbidden, redirect to customer home

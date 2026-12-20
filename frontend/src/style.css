@@ -56,6 +56,18 @@
   .badge-aba {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-950/60 text-blue-400 border border-blue-800/50;
   }
+
+  .badge-vet {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-950/60 text-amber-400 border border-amber-800/50;
+  }
+
+  .badge-jt {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-950/60 text-rose-400 border border-rose-800/50;
+  }
+
+  .badge-pickup {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-950/60 text-sky-300 border border-sky-800/50;
+  }
 }
 
 /* Animations */
@@ -68,77 +80,115 @@
   animation: pulse-subtle 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+html.theme-dark {
+  color-scheme: dark;
+}
+
 /* ============================================================
-   CLEAN & PROFESSIONAL BRIGHT THEME
+   COOL ARCTIC MIST & FROSTED PORCELAIN BRIGHT THEME
+   Eye-comfortable, layered depth, interactive daylight accents
    Only active when html has class 'theme-light'
    ============================================================ */
 html.theme-light {
   color-scheme: light;
 }
 
-/* Base Body & Layouts */
+/* Tier 1: Cool Mist-Slate Canvas (no harsh pure-white eye glare) */
 html.theme-light body {
-  background-color: #f8fafc !important; /* Soft studio canvas */
-  color: #1e293b !important; /* Slate 800 - crisp, easy on the eyes */
-  background-image: none !important;
+  background-color: #e4ebf3 !important;
+  color: #1e293b !important;
+  background-image:
+    radial-gradient(960px 520px at 14% -4%, rgba(16, 185, 129, 0.085), transparent 62%),
+    radial-gradient(840px 480px at 88% 6%, rgba(14, 165, 233, 0.085), transparent 60%) !important;
+  background-attachment: fixed !important;
 }
 
 html.theme-light .min-h-screen,
 html.theme-light main {
-  background-color: #f8fafc !important;
+  background-color: transparent !important;
   color: #1e293b !important;
 }
 
 /* Custom scrollbars in Light Mode */
 html.theme-light ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #dde5ef;
 }
 html.theme-light ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #94a3b8;
   border-radius: 4px;
 }
 html.theme-light ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #64748b;
 }
 
-/* Cards & Panels: Pure White with Refined Borders */
+/* Tier 2: Frosted Porcelain Elevated Panels & Interactive Cards */
 html.theme-light .glass-panel {
-  background: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+  background: rgba(248, 250, 252, 0.94) !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+  box-shadow:
+    0 14px 32px -10px rgba(15, 23, 42, 0.09),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
 }
 
 html.theme-light .glass-card {
-  background: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02) !important;
+  background: rgba(248, 250, 252, 0.95) !important;
+  border-color: rgba(148, 163, 184, 0.4) !important;
+  box-shadow:
+    0 8px 22px -6px rgba(15, 23, 42, 0.07),
+    0 1px 3px rgba(15, 23, 42, 0.04) !important;
 }
 
 html.theme-light .glass-card:hover,
 html.theme-light .glass-card-hover:hover {
-  border-color: #10b981 !important;
-  box-shadow: 0 14px 28px -6px rgba(16, 185, 129, 0.14), 0 0 0 1px rgba(16, 185, 129, 0.25) !important;
+  background: #ffffff !important;
+  border-color: rgba(5, 150, 105, 0.48) !important;
+  box-shadow:
+    0 18px 34px -10px rgba(15, 23, 42, 0.12),
+    0 0 0 1px rgba(16, 185, 129, 0.2),
+    0 0 24px -6px rgba(16, 185, 129, 0.22) !important;
 }
 
-/* Header & Navbar */
+/* Tier 3: Cool Recessed Nested Wells Inside Panels/Cards (avoids white-on-white glare) */
+html.theme-light .glass-panel .bg-slate-950,
+html.theme-light .glass-panel .bg-slate-950\/30,
+html.theme-light .glass-panel .bg-slate-950\/40,
+html.theme-light .glass-panel .bg-slate-950\/60,
+html.theme-light .glass-panel .bg-slate-950\/70,
+html.theme-light .glass-panel .bg-slate-950\/80,
+html.theme-light .glass-panel .bg-slate-950\/90,
+html.theme-light .glass-panel .bg-slate-900\/40,
+html.theme-light .glass-panel .bg-slate-900\/50,
+html.theme-light .glass-panel .bg-slate-900\/60,
+html.theme-light .glass-card .bg-slate-950,
+html.theme-light .glass-card .bg-slate-950\/40,
+html.theme-light .glass-card .bg-slate-950\/60,
+html.theme-light .glass-card .bg-slate-950\/80,
+html.theme-light .glass-card .bg-slate-900\/60 {
+  background-color: #eaf0f6 !important;
+}
+
+/* Frosted Ice-Glass Sticky Header */
 html.theme-light header {
-  background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(16px) !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04) !important;
+  background: rgba(241, 246, 251, 0.88) !important;
+  backdrop-filter: blur(20px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  box-shadow: 0 4px 18px -4px rgba(15, 23, 42, 0.07) !important;
 }
 
-/* G-ZEN Brand Logo: Crisp Obsidian Gradient */
+/* G-ZEN Brand Logo Gradient */
 html.theme-light header .bg-gradient-to-r.from-white {
   background-image: linear-gradient(to right, #0f172a, #1e293b, #334155) !important;
   -webkit-background-clip: text !important;
   background-clip: text !important;
 }
 
-/* Announcement Top Bar */
+/* Optional Announcement Bar (if enabled in admin settings) */
 html.theme-light .bg-gradient-to-r.from-emerald-950,
 html.theme-light .bg-emerald-950\/90 {
-  background: linear-gradient(90deg, #ecfdf5, #f0fdf4, #ecfdf5) !important;
+  background: linear-gradient(90deg, #e2f6ee, #ecfdf5, #e0f2fe) !important;
   border-color: #a7f3d0 !important;
   color: #065f46 !important;
 }
@@ -154,7 +204,7 @@ html.theme-light .bg-emerald-950\/90 .bg-emerald-500\/20 {
   color: #047857 !important;
 }
 
-/* Navbar Navigation Links */
+/* Navbar Navigation Links & Active Pill */
 html.theme-light nav a.text-slate-300,
 html.theme-light nav button.text-slate-300 {
   color: #334155 !important;
@@ -162,40 +212,43 @@ html.theme-light nav button.text-slate-300 {
 
 html.theme-light nav a.text-slate-300:hover,
 html.theme-light nav button.text-slate-300:hover {
-  color: #0f172a !important;
-  background-color: #f1f5f9 !important;
+  color: #047857 !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
 }
 
-/* Active Nav Link Pill */
 html.theme-light nav a.text-emerald-400.bg-emerald-950\/40 {
-  background-color: #ecfdf5 !important;
-  border-color: #a7f3d0 !important;
+  background: linear-gradient(135deg, #e2f7ee 0%, #dcfce7 100%) !important;
+  border-color: #86efac !important;
   color: #047857 !important;
   font-weight: 700 !important;
+  box-shadow: 0 2px 8px -2px rgba(5, 150, 105, 0.18) !important;
 }
 
-/* Navbar Icon Buttons (Cart, Wishlist) */
+/* Navbar Icon Buttons & User Account Pill */
 html.theme-light header button.bg-slate-900\/90,
 html.theme-light header button.bg-slate-900 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: #cbd5e1 !important;
   color: #334155 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
 }
 
 html.theme-light header button.bg-slate-900\/90:hover,
 html.theme-light header button.bg-slate-900:hover {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  background-color: #ffffff !important;
+  border-color: #10b981 !important;
+  color: #047857 !important;
+  box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.16) !important;
 }
 
-/* Navbar Sign In / Register Buttons */
+/* Navbar Sign In / Register Links */
 html.theme-light header a.text-slate-300 {
   color: #334155 !important;
 }
 html.theme-light header a.text-slate-300:hover {
-  color: #0f172a !important;
-  background-color: #f1f5f9 !important;
+  color: #047857 !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
 }
 
 /* Typography Hierarchy */
@@ -208,7 +261,6 @@ html.theme-light h6 {
   color: #0f172a !important;
 }
 
-/* Text Colors */
 html.theme-light .text-slate-100 {
   color: #0f172a !important;
 }
@@ -221,28 +273,84 @@ html.theme-light .text-slate-300 {
   color: #334155 !important;
 }
 
-html.theme-light .text-slate-400 {
-  color: #64748b !important;
-}
-
+html.theme-light .text-slate-400,
 html.theme-light .text-slate-500 {
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
-/* White text: turn dark on neutral surfaces, but KEEP pure white on colored badges/buttons */
+/* Darken Bright Neon Accents for High Contrast on Cool Daylight Surfaces */
+html.theme-light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.theme-light .text-emerald-300,
+html.theme-light .text-emerald-500,
+html.theme-light .hover\:text-emerald-300:hover,
+html.theme-light .hover\:text-emerald-400:hover,
+html.theme-light .group:hover .group-hover\:text-emerald-400 {
+  color: #059669 !important;
+}
+
+html.theme-light .text-amber-400,
+html.theme-light .text-amber-300,
+html.theme-light .text-amber-200 {
+  color: #b45309 !important;
+}
+
+html.theme-light .text-red-400,
+html.theme-light .text-red-300,
+html.theme-light .text-rose-400,
+html.theme-light .hover\:text-red-400:hover {
+  color: #dc2626 !important;
+}
+
+html.theme-light .text-blue-400,
+html.theme-light .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+
+html.theme-light .text-indigo-400,
+html.theme-light .text-indigo-300 {
+  color: #4338ca !important;
+}
+
+html.theme-light .text-purple-400,
+html.theme-light .text-purple-300 {
+  color: #7e22ce !important;
+}
+
+html.theme-light .text-sky-400,
+html.theme-light .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+html.theme-light .text-teal-400,
+html.theme-light .text-cyan-400 {
+  color: #0f766e !important;
+}
+
+/* Darken white text on neutral surfaces; preserve crisp white on solid/photo overlays */
 html.theme-light .text-white {
   color: #0f172a !important;
 }
 
-/* PRESERVE WHITE TEXT ON COLORED / ACTION SURFACES */
+html.theme-light .hover\:text-white:hover,
+html.theme-light .hover\:text-slate-100:hover {
+  color: #0f172a !important;
+}
+
 html.theme-light .bg-red-500 .text-white,
 html.theme-light .bg-red-600 .text-white,
 html.theme-light button.bg-red-500,
+html.theme-light button.bg-red-500 *,
 html.theme-light button.bg-red-600,
+html.theme-light button.bg-red-600 *,
 html.theme-light span.bg-red-500,
 html.theme-light span.bg-red-500 .text-white,
-html.theme-light .bg-blue-600 .text-white,
-html.theme-light .bg-indigo-600 .text-white,
+html.theme-light .bg-blue-600,
+html.theme-light .bg-blue-600 *,
+html.theme-light .bg-indigo-600,
+html.theme-light .bg-indigo-600 *,
 html.theme-light .bg-sky-500,
 html.theme-light .bg-sky-500 *,
 html.theme-light .keep-white,
@@ -250,27 +358,86 @@ html.theme-light .keep-white * {
   color: #ffffff !important;
 }
 
-/* Primary Action Buttons (Emerald) */
+/* Preserve readable bright accents inside dark scrims (.keep-white containers) */
+html.theme-light .keep-white .text-emerald-400 {
+  color: #34d399 !important;
+}
+html.theme-light .keep-white .text-amber-300,
+html.theme-light .keep-white .text-amber-400 {
+  color: #fbbf24 !important;
+}
+html.theme-light .keep-white .text-slate-300,
+html.theme-light .keep-white .text-slate-400 {
+  color: #cbd5e1 !important;
+}
+
+/* Photo Spotlight Scrims (Home & Location store photography) */
+html.theme-light .photo-overlay-scrim {
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.35) 55%, transparent 100%) !important;
+}
+
+html.theme-light .photo-overlay-badge {
+  background-color: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  color: #ffffff !important;
+}
+
+html.theme-light .photo-overlay-badge .bg-emerald-500 {
+  background: #10b981 !important;
+}
+
+/* Keep KHQRModal dark scrim overlays dark & crisp when expired/paid */
+html.theme-light .bg-slate-900\/90.keep-white {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+}
+
+html.theme-light .bg-emerald-600\/95.keep-white {
+  background-color: rgba(5, 150, 105, 0.95) !important;
+}
+
+/* Interactive Primary Emerald Buttons */
 html.theme-light .bg-emerald-500,
 html.theme-light button.bg-emerald-500,
 html.theme-light a.bg-emerald-500 {
-  background-color: #10b981 !important;
-  color: #022c22 !important; /* Deep emerald obsidian - supreme contrast on bright emerald */
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  color: #ffffff !important;
   font-weight: 700 !important;
+  box-shadow: 0 6px 16px -4px rgba(5, 150, 105, 0.36) !important;
 }
 
 html.theme-light .bg-emerald-500:hover,
 html.theme-light button.bg-emerald-500:hover,
 html.theme-light a.bg-emerald-500:hover {
-  background-color: #059669 !important;
+  background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
   color: #ffffff !important;
+  box-shadow: 0 10px 22px -4px rgba(5, 150, 105, 0.46) !important;
 }
 
-/* Elements inside emerald buttons should inherit contrasting text */
 html.theme-light .bg-emerald-500 span,
 html.theme-light button.bg-emerald-500 span,
-html.theme-light a.bg-emerald-500 span {
+html.theme-light a.bg-emerald-500 span,
+html.theme-light button.bg-emerald-500 svg,
+html.theme-light a.bg-emerald-500 svg {
   color: inherit !important;
+}
+
+/* Keep small pulsing live dots bright green without box shadow */
+html.theme-light .w-2.h-2.bg-emerald-500,
+html.theme-light .w-2\.5.h-2\.5.bg-emerald-500 {
+  background: #10b981 !important;
+  box-shadow: none !important;
+}
+
+/* Home Category Tile Hover Inversion */
+html.theme-light .group:hover .group-hover\:bg-emerald-500 {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 18px -4px rgba(5, 150, 105, 0.38) !important;
+}
+
+html.theme-light .group:hover .group-hover\:bg-emerald-500 * {
+  color: #ffffff !important;
 }
 
 /* Secondary Buttons */
@@ -278,8 +445,8 @@ html.theme-light button.bg-slate-900,
 html.theme-light a.bg-slate-900,
 html.theme-light button.bg-slate-800,
 html.theme-light a.bg-slate-800 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: #cbd5e1 !important;
   color: #1e293b !important;
 }
 
@@ -287,36 +454,56 @@ html.theme-light button.bg-slate-900:hover,
 html.theme-light a.bg-slate-900:hover,
 html.theme-light button.bg-slate-800:hover,
 html.theme-light a.bg-slate-800:hover {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
-}
-
-/* Background surfaces */
-html.theme-light .bg-slate-950 {
   background-color: #ffffff !important;
+  border-color: #10b981 !important;
+  color: #047857 !important;
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.08) !important;
 }
 
+/* Light-Mode Interactive Hover Background Utilities */
+html.theme-light .hover\:bg-slate-800:hover,
+html.theme-light .hover\:bg-slate-800\/60:hover,
+html.theme-light .hover\:bg-slate-800\/90:hover,
+html.theme-light .hover\:bg-slate-900:hover,
+html.theme-light .hover\:bg-slate-900\/50:hover,
+html.theme-light .hover\:bg-slate-950:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html.theme-light .hover\:bg-indigo-950\/60:hover {
+  background-color: #e0e7ff !important;
+}
+
+/* General Dark Background Surface Overrides */
+html.theme-light .bg-slate-950 {
+  background-color: #edf2f7 !important;
+}
+
+html.theme-light .bg-slate-950\/30,
+html.theme-light .bg-slate-950\/40,
 html.theme-light .bg-slate-950\/60,
 html.theme-light .bg-slate-950\/70,
 html.theme-light .bg-slate-950\/80,
 html.theme-light .bg-slate-950\/90 {
-  background-color: #ffffff !important;
+  background-color: #f1f5f9 !important;
 }
 
 html.theme-light .bg-slate-900 {
   background-color: #f8fafc !important;
 }
 
+html.theme-light .bg-slate-900\/40,
+html.theme-light .bg-slate-900\/50,
 html.theme-light .bg-slate-900\/60,
 html.theme-light .bg-slate-900\/70,
 html.theme-light .bg-slate-900\/80,
-html.theme-light .bg-slate-900\/90 {
-  background-color: #ffffff !important;
+html.theme-light .bg-slate-900\/90,
+html.theme-light .bg-slate-900\/95 {
+  background-color: rgba(248, 250, 252, 0.94) !important;
 }
 
 html.theme-light .bg-slate-800 {
-  background-color: #f1f5f9 !important;
+  background-color: #e6edf5 !important;
 }
 
 /* Border Overrides */
@@ -326,61 +513,162 @@ html.theme-light .border-slate-800\/80,
 html.theme-light .border-slate-700,
 html.theme-light .border-slate-700\/60,
 html.theme-light .border-slate-700\/80 {
-  border-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
 }
 
-/* Hero Section: Clean, Professional, Balanced */
+/* Hero Section: Calm Cool Daylight Mist + Soft Emerald/Sky Glow */
+html.theme-light section.home-hero,
 html.theme-light section.bg-gradient-to-b {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
-  border-color: #e2e8f0 !important;
+  background: linear-gradient(135deg, #dce8f2 0%, #e7eff7 48%, #d8ece6 100%) !important;
+  border-color: #cbd5e1 !important;
 }
 
+html.theme-light .bg-gradient-to-r.from-emerald-400.to-teal-300,
 html.theme-light .bg-gradient-to-r.from-emerald-400.via-teal-300.to-cyan-400 {
-  background-image: linear-gradient(to right, #059669, #0d9488, #0284c7) !important;
+  background-image: linear-gradient(to right, #047857, #0d9488, #0284c7) !important;
   -webkit-background-clip: text !important;
   background-clip: text !important;
 }
 
-/* Hero Right Showcase Card */
+/* Hero Right Phone Showcase Card */
+html.theme-light .hero-showcase-frame,
 html.theme-light .lg\:col-span-5 .bg-gradient-to-b.from-emerald-500\/40 {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08) !important;
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, #cbd5e1 48%, #94a3b8 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.5) !important;
+  box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.14) !important;
 }
 
+html.theme-light .hero-showcase-frame > .bg-slate-950,
 html.theme-light .lg\:col-span-5 .rounded-\[22px\].bg-slate-950 {
-  background: #f8fafc !important;
+  background: radial-gradient(circle at 50% 34%, #ffffff 0%, #f1f5f9 65%, #e6edf5 100%) !important;
 }
 
-/* Form Controls & Inputs */
+html.theme-light .border-amber-900\/40 {
+  border-color: #fcd34d !important;
+}
+
+html.theme-light .hero-showcase-frame .bg-slate-900\/80 {
+  background: #eaf0f7 !important;
+  border: 1px solid #d5e0ec !important;
+}
+
+/* LocationView: Interactive Daylight Apple-Maps-Style Card */
+html.theme-light .location-map-card {
+  background-color: #e0f2fe !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.12) !important;
+}
+
+html.theme-light .location-map-card:hover {
+  border-color: #10b981 !important;
+  box-shadow: 0 22px 42px -12px rgba(5, 150, 105, 0.22) !important;
+}
+
+html.theme-light .location-map-texture {
+  opacity: 0.12 !important;
+  filter: invert(0.3) !important;
+}
+
+html.theme-light .location-map-gradient {
+  background: linear-gradient(135deg, rgba(209, 250, 229, 0.88) 0%, rgba(219, 234, 254, 0.9) 55%, rgba(226, 232, 240, 0.94) 100%) !important;
+}
+
+html.theme-light .location-map-pin {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  box-shadow: 0 12px 26px -4px rgba(5, 150, 105, 0.42), 0 0 0 6px rgba(16, 185, 129, 0.16) !important;
+}
+
+html.theme-light .location-map-pin svg {
+  color: #ffffff !important;
+}
+
+/* Checkout Alerts, Google Quick Banner & Admin Gradient Surfaces */
+html.theme-light .bg-gradient-to-r.from-slate-900.via-slate-900.to-emerald-950\/40 {
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #e6f7ef 100%) !important;
+  border-color: #86efac !important;
+  box-shadow: 0 10px 24px -8px rgba(5, 150, 105, 0.14) !important;
+}
+
+html.theme-light .bg-gradient-to-r.from-amber-950\/70.via-slate-900.to-amber-950\/50 {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+  border-color: #f59e0b !important;
+  color: #78350f !important;
+  box-shadow: 0 10px 24px -8px rgba(217, 119, 6, 0.15) !important;
+}
+
+html.theme-light .from-slate-950.via-slate-900.to-slate-950 {
+  background: linear-gradient(180deg, #dde6f0 0%, #e7eef7 50%, #dde6f0 100%) !important;
+}
+
+html.theme-light .bg-gradient-to-br.from-slate-950.to-slate-900 {
+  background: linear-gradient(135deg, #eaf0f7 0%, #f1f5f9 100%) !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Form Controls & Inputs (Cool Resting Surface -> Crisp Focus Halo) */
 html.theme-light input,
 html.theme-light select,
 html.theme-light textarea {
-  background-color: #ffffff !important;
+  background-color: #eef3f8 !important;
   color: #0f172a !important;
   border: 1.5px solid #cbd5e1 !important;
+}
+
+html.theme-light input:hover,
+html.theme-light select:hover,
+html.theme-light textarea:hover {
+  background-color: #f8fafc !important;
+  border-color: #94a3b8 !important;
 }
 
 html.theme-light input:focus,
 html.theme-light select:focus,
 html.theme-light textarea:focus {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+  background-color: #ffffff !important;
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16) !important;
 }
 
 html.theme-light input::placeholder,
 html.theme-light textarea::placeholder {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
 /* Product Card Elements in Light Theme */
 html.theme-light .product-card {
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+  box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.07) !important;
+}
+
+html.theme-light .product-card:hover {
   background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  border-color: rgba(5, 150, 105, 0.48) !important;
+  box-shadow:
+    0 20px 36px -10px rgba(15, 23, 42, 0.13),
+    0 0 0 1px rgba(16, 185, 129, 0.2),
+    0 0 24px -6px rgba(16, 185, 129, 0.2) !important;
 }
 
 html.theme-light .product-card .bg-slate-950 {
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f8fafc 70%, #f1f5f9 100%) !important;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f1f5f9 68%, #e2e8f0 100%) !important;
+}
+
+html.theme-light .product-hover-overlay {
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.5) 0%, rgba(15, 23, 42, 0.1) 48%, transparent 100%) !important;
+}
+
+html.theme-light .product-quickview-btn {
+  background: rgba(248, 250, 252, 0.94) !important;
+  color: #0f172a !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18) !important;
+}
+
+html.theme-light .product-quickview-btn:hover {
+  background: #ffffff !important;
+  color: #047857 !important;
+  border-color: #10b981 !important;
 }
 
 html.theme-light .product-card h3 {
@@ -388,35 +676,36 @@ html.theme-light .product-card h3 {
 }
 
 html.theme-light .product-card:hover h3 {
-  color: #059669 !important;
+  color: #047857 !important;
 }
 
 /* Heart Favorite Button on Image */
 html.theme-light .product-card button.bg-slate-900\/70 {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  border-color: #e2e8f0 !important;
-  color: #64748b !important;
+  background-color: rgba(248, 250, 252, 0.92) !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
 }
 
 html.theme-light .product-card button.bg-slate-900\/70:hover {
   background-color: #ffffff !important;
   color: #ef4444 !important;
+  border-color: #fca5a5 !important;
 }
 
 /* Bottom Favorite Button in Product Card */
 html.theme-light .product-card button.bg-slate-800 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  color: #64748b !important;
+  background-color: #edf2f7 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
 }
 
 html.theme-light .product-card button.bg-slate-800:hover {
   background-color: #fef2f2 !important;
-  border-color: #fecaca !important;
-  color: #ef4444 !important;
+  border-color: #fca5a5 !important;
+  color: #dc2626 !important;
 }
 
-/* Badges: Clean, High Contrast */
+/* Badges: Refined High-Contrast Jewel Tones */
 html.theme-light .badge-khqr {
   background-color: #fef2f2 !important;
   color: #dc2626 !important;
@@ -425,25 +714,47 @@ html.theme-light .badge-khqr {
 
 html.theme-light .badge-aba {
   background-color: #eff6ff !important;
-  color: #2563eb !important;
+  color: #1d4ed8 !important;
   border-color: #bfdbfe !important;
 }
 
+html.theme-light .badge-vet {
+  background-color: #fef8e6 !important;
+  color: #b45309 !important;
+  border-color: #fde68a !important;
+}
+
+html.theme-light .badge-jt {
+  background-color: #fff1f2 !important;
+  color: #be123c !important;
+  border-color: #fecdd3 !important;
+}
+
+html.theme-light .badge-pickup {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #bae6fd !important;
+}
+
+html.theme-light .bg-emerald-950,
 html.theme-light .bg-emerald-950\/80,
 html.theme-light .bg-emerald-950\/60,
 html.theme-light .bg-emerald-950\/40,
 html.theme-light .bg-emerald-500\/10,
+html.theme-light .bg-emerald-500\/15,
 html.theme-light .bg-emerald-500\/20 {
-  background-color: #ecfdf5 !important;
+  background-color: #e6f7ef !important;
   color: #047857 !important;
   border-color: #a7f3d0 !important;
 }
 
 html.theme-light .bg-amber-950,
+html.theme-light .bg-amber-950\/30,
 html.theme-light .bg-amber-950\/80,
+html.theme-light .bg-amber-400\/10,
 html.theme-light .bg-amber-500\/10,
 html.theme-light .bg-amber-500\/20 {
-  background-color: #fffbeb !important;
+  background-color: #fef8e6 !important;
   color: #b45309 !important;
   border-color: #fde68a !important;
 }
@@ -468,6 +779,36 @@ html.theme-light .bg-blue-500\/20 {
   border-color: #bfdbfe !important;
 }
 
+html.theme-light .bg-indigo-950,
+html.theme-light .bg-indigo-950\/40,
+html.theme-light .bg-indigo-950\/60,
+html.theme-light .bg-indigo-950\/80,
+html.theme-light .bg-indigo-500\/20 {
+  background-color: #eef2ff !important;
+  color: #4338ca !important;
+  border-color: #c7d2fe !important;
+}
+
+html.theme-light .bg-purple-950 {
+  background-color: #faf5ff !important;
+  color: #7e22ce !important;
+  border-color: #e9d5ff !important;
+}
+
+html.theme-light .bg-rose-950\/30 {
+  background-color: #fff1f2 !important;
+  color: #be123c !important;
+  border-color: #fecdd3 !important;
+}
+
+html.theme-light .bg-sky-950\/30,
+html.theme-light .bg-sky-500\/10,
+html.theme-light .bg-sky-500\/20 {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #bae6fd !important;
+}
+
 /* Red Discount Badge (-20%) */
 html.theme-light span.bg-red-500,
 html.theme-light span.bg-red-500 * {
@@ -477,78 +818,79 @@ html.theme-light span.bg-red-500 * {
 
 /* Stock status pill on images */
 html.theme-light .product-card .bg-slate-900\/80 {
-  background-color: rgba(255, 255, 255, 0.95) !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+  background-color: rgba(248, 250, 252, 0.95) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
 /* Category Filter Tabs (Shop View) */
 html.theme-light .glass-panel button.bg-slate-900 {
-  background-color: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
+  background-color: #eef3f8 !important;
+  border: 1px solid #cbd5e1 !important;
   color: #334155 !important;
 }
 
 html.theme-light .glass-panel button.bg-slate-900:hover {
-  background-color: #f8fafc !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  background-color: #ffffff !important;
+  color: #047857 !important;
+  border-color: #10b981 !important;
 }
 
-/* Footer: Clean, Crisp, Professional */
+/* Footer: Cool Grounding Mist-Slate Surface */
 html.theme-light footer {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background: linear-gradient(180deg, #dde6f0 0%, #d4dfec 100%) !important;
+  border-color: #cbd5e1 !important;
   color: #475569 !important;
 }
 
 html.theme-light footer .bg-slate-900\/60 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: rgba(248, 250, 252, 0.92) !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06) !important;
 }
 
 html.theme-light footer a {
-  color: #475569 !important;
+  color: #334155 !important;
 }
 
 html.theme-light footer a:hover {
-  color: #059669 !important;
+  color: #047857 !important;
 }
 
 /* Cart Drawer */
 html.theme-light .fixed .bg-slate-900 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
 }
 
 html.theme-light .fixed .bg-slate-950\/60,
 html.theme-light .fixed .bg-slate-950\/70 {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background-color: #eaf0f7 !important;
+  border-color: #cbd5e1 !important;
 }
 
 /* Quantity Adjuster Boxes */
 html.theme-light .flex.items-center.border.border-slate-700.rounded-lg.bg-slate-900,
 html.theme-light .flex.items-center.border.border-slate-700.rounded-xl.bg-slate-950 {
-  background-color: #ffffff !important;
+  background-color: #f8fafc !important;
   border-color: #cbd5e1 !important;
 }
 
 html.theme-light .flex.items-center.border.border-slate-700.rounded-lg.bg-slate-900 button,
 html.theme-light .flex.items-center.border.border-slate-700.rounded-xl.bg-slate-950 button {
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
 html.theme-light .flex.items-center.border.border-slate-700.rounded-lg.bg-slate-900 button:hover,
 html.theme-light .flex.items-center.border.border-slate-700.rounded-xl.bg-slate-950 button:hover {
-  color: #0f172a !important;
-  background-color: #f1f5f9 !important;
+  color: #047857 !important;
+  background-color: #e6f7ef !important;
 }
 
 /* Service Booking Tabs */
 html.theme-light .bg-slate-950.rounded-2xl.border.border-slate-800 {
-  background-color: #f1f5f9 !important;
-  border-color: #e2e8f0 !important;
+  background-color: #e6edf5 !important;
+  border-color: #cbd5e1 !important;
 }
 
 html.theme-light .bg-slate-950.rounded-2xl.border.border-slate-800 button.text-slate-400 {
@@ -561,8 +903,8 @@ html.theme-light .bg-slate-950.rounded-2xl.border.border-slate-800 button.text-s
 
 /* Admin Hub in Light Mode */
 html.theme-light aside {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: #cbd5e1 !important;
 }
 
 html.theme-light aside a.text-slate-400,
@@ -573,56 +915,399 @@ html.theme-light aside button.text-slate-400 {
 html.theme-light aside a.text-slate-400:hover,
 html.theme-light aside button.text-slate-400:hover {
   color: #0f172a !important;
-  background-color: #f1f5f9 !important;
+  background-color: #e6edf5 !important;
 }
 
 html.theme-light table {
-  background-color: #ffffff !important;
+  background-color: #f8fafc !important;
 }
 
 html.theme-light thead th {
-  background-color: #f8fafc !important;
-  color: #475569 !important;
-  border-color: #e2e8f0 !important;
+  background-color: #eaf0f7 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
 }
 
 html.theme-light tbody tr {
-  border-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
 }
 
 html.theme-light tbody tr:hover {
-  background-color: #f8fafc !important;
+  background-color: #edf2f7 !important;
 }
 
-/* Modals & Backdrop */
+/* Modals & Backdrop - Subtle and clean, never milky or blinding */
 html.theme-light .fixed.inset-0.bg-slate-950\/80,
 html.theme-light .fixed.inset-0.bg-slate-950\/85,
 html.theme-light .fixed.inset-0.bg-slate-950\/70,
 html.theme-light .fixed.inset-0.bg-slate-950\/75,
 html.theme-light .mobile-drawer-backdrop {
-  background-color: rgba(15, 23, 42, 0.5) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
+  background-color: rgba(15, 23, 42, 0.3) !important;
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+}
+
+/* Cart Drawer Backdrop: Subtle frosted glass */
+.cart-drawer-backdrop {
+  background-color: rgba(15, 23, 42, 0.3) !important;
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+}
+
+html.theme-light .cart-drawer-backdrop {
+  background-color: rgba(15, 23, 42, 0.22) !important;
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
 }
 
 /* Mobile Slide-in Drawer in Light Mode */
 html.theme-light .mobile-drawer-panel {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: -10px 0 30px -5px rgba(0, 0, 0, 0.12), -4px 0 12px -2px rgba(0, 0, 0, 0.08) !important;
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: -12px 0 32px -6px rgba(15, 23, 42, 0.14), -4px 0 12px -2px rgba(15, 23, 42, 0.08) !important;
 }
 
 html.theme-light .mobile-drawer-panel .bg-slate-950,
 html.theme-light .mobile-drawer-panel .bg-slate-950\/80,
 html.theme-light .mobile-drawer-panel .bg-slate-950\/40 {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background-color: #eaf0f7 !important;
+  border-color: #cbd5e1 !important;
 }
 
 html.theme-light .mobile-drawer-panel .bg-slate-900,
 html.theme-light .mobile-drawer-panel .bg-slate-900\/90 {
   background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
 }
+
+/* Product Detail Page in Bright Theme */
+html.theme-light .lg\:col-span-6 .glass-panel {
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-light .lg\:col-span-6 .bg-slate-900\/40,
+html.theme-light .lg\:col-span-6 .bg-slate-950\/70 {
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f1f5f9 72%, #e6edf5 100%) !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Specs Box in Product Detail */
+html.theme-light .glass-panel.p-4.sm\:p-5 {
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-light .glass-panel.p-4.sm\:p-5 .text-slate-300 {
+  color: #0f172a !important;
+}
+
+html.theme-light .glass-panel.p-4.sm\:p-5 .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Checkout View in Bright Theme */
+html.theme-light .checkout-summary,
+html.theme-light .order-summary-box {
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-light label.text-slate-300,
+html.theme-light label.text-slate-200 {
+  color: #1e293b !important;
+}
+
+/* Order Status Badges in Light Mode */
+html.theme-light .bg-emerald-950.text-emerald-400 {
+  background-color: #e6f7ef !important;
+  color: #047857 !important;
+  border-color: #a7f3d0 !important;
+}
+
+html.theme-light .bg-amber-950.text-amber-400 {
+  background-color: #fef8e6 !important;
+  color: #b45309 !important;
+  border-color: #fde68a !important;
+}
+
+html.theme-light .bg-blue-950.text-blue-400 {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+
+/* Smooth Theme Switch & Interactive Transition */
+html, body, header, nav, .glass-card, .glass-panel, aside, footer, main, .product-card {
+  transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Brand Logo Typography & High Performance Styling */
+.brand-logo-text {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.06em;
+}
+
+html.theme-light .brand-logo-text {
+  background: linear-gradient(135deg, #090d16 0%, #1e293b 60%, #334155 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+}
+
+html.theme-light .group:hover .brand-logo-text {
+  background: linear-gradient(135deg, #047857 0%, #0d9488 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+html.theme-light .brand-subtext {
+  color: #047857 !important;
+}
+
+html.theme-light .brand-subtext .text-slate-400,
+html.theme-light .brand-subtext .text-slate-600 {
+  color: #475569 !important;
+}
+
+/* ============================================================
+   MOTION & MICRO-INTERACTION SYSTEM
+   Refined, GPU-composited entrances, transitions & tactile pops
+   ============================================================ */
+
+/* Unified entrance animation for existing utility hooks (.animate-in + fade/zoom/slide) */
+@keyframes ui-enter {
+  from {
+    opacity: var(--enter-opacity, 0);
+    transform: translate3d(var(--enter-x, 0), var(--enter-y, 0), 0) scale(var(--enter-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation: ui-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fade-in {
+  --enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --enter-scale: 0.95;
+}
+
+.slide-in-from-top-2 {
+  --enter-y: -8px;
+}
+
+.slide-in-from-bottom-3 {
+  --enter-y: 12px;
+}
+
+.slide-in-from-right {
+  --enter-x: 24px;
+}
+
+/* Route View Transition */
+.page-fade-enter-active {
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-fade-leave-active {
+  transition: opacity 0.14s cubic-bezier(0.4, 0, 1, 1);
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+}
+
+/* Slide-Over Cart Drawer Transition */
+.drawer-right-enter-active .cart-drawer-backdrop,
+.drawer-right-leave-active .cart-drawer-backdrop {
+  transition: opacity 0.26s ease;
+}
+
+.drawer-right-enter-from .cart-drawer-backdrop,
+.drawer-right-leave-to .cart-drawer-backdrop {
+  opacity: 0;
+}
+
+.drawer-right-enter-active .cart-drawer-panel {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.drawer-right-leave-active .cart-drawer-panel {
+  transition: transform 0.22s cubic-bezier(0.4, 0, 1, 1), opacity 0.18s ease;
+}
+
+.drawer-right-enter-from .cart-drawer-panel,
+.drawer-right-leave-to .cart-drawer-panel {
+  transform: translate3d(100%, 0, 0);
+  opacity: 0.85;
+}
+
+/* Modal Pop Transition (Quick View) */
+.modal-pop-enter-active .modal-backdrop-surface,
+.modal-pop-leave-active .modal-backdrop-surface {
+  transition: opacity 0.22s ease;
+}
+
+.modal-pop-enter-from .modal-backdrop-surface,
+.modal-pop-leave-to .modal-backdrop-surface {
+  opacity: 0;
+}
+
+.modal-pop-enter-active .modal-card-surface {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.modal-pop-leave-active .modal-card-surface {
+  transition: transform 0.16s cubic-bezier(0.4, 0, 1, 1), opacity 0.15s ease;
+}
+
+.modal-pop-enter-from .modal-card-surface,
+.modal-pop-leave-to .modal-card-surface {
+  opacity: 0;
+  transform: scale(0.95) translate3d(0, 8px, 0);
+}
+
+/* Popover Upward Transition (Telegram Chat) */
+.popover-up-enter-active {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.popover-up-leave-active {
+  transition: transform 0.15s ease-in, opacity 0.15s ease;
+}
+
+.popover-up-enter-from,
+.popover-up-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.96);
+}
+
+/* Hero Ambient & Showcase Keyframes */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-rise-in {
+  animation: rise-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-delay-1 { animation-delay: 70ms; }
+.anim-delay-2 { animation-delay: 140ms; }
+.anim-delay-3 { animation-delay: 210ms; }
+
+@keyframes orb-drift {
+  0%, 100% {
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-47%, -54%, 0) scale(1.06);
+  }
+}
+
+@keyframes orb-drift-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-14px, -12px, 0) scale(1.08);
+  }
+}
+
+.animate-orb-drift {
+  animation: orb-drift 11s ease-in-out infinite;
+}
+
+.animate-orb-drift-alt {
+  animation: orb-drift-alt 13s ease-in-out infinite;
+}
+
+@keyframes hero-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.animate-hero-float {
+  animation: hero-float 5.5s ease-in-out infinite;
+}
+
+.animate-hero-float:hover {
+  animation-play-state: paused;
+}
+
+/* Tactile Pop Feedback (Cart Counter & Wishlist Heart) */
+@keyframes badge-pop {
+  0% { transform: scale(0.7); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+.animate-badge-pop {
+  animation: badge-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.32); }
+  100% { transform: scale(1); }
+}
+
+.animate-heart-pop {
+  animation: heart-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Accessibility: Respect Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  .animate-orb-drift,
+  .animate-orb-drift-alt,
+  .animate-hero-float,
+  .animate-rise-in,
+  .animate-in,
+  .animate-pulse,
+  .animate-pulse-subtle {
+    animation: none !important;
+  }
+
+  .page-fade-enter-active,
+  .page-fade-leave-active,
+  .drawer-right-enter-active .cart-drawer-panel,
+  .drawer-right-leave-active .cart-drawer-panel,
+  .modal-pop-enter-active .modal-card-surface,
+  .modal-pop-leave-active .modal-card-surface,
+  .popover-up-enter-active,
+  .popover-up-leave-active {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
 
 

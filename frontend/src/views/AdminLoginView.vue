@@ -36,7 +36,7 @@ const handleAdminLogin = async () => {
   try {
     const res = await authStore.adminLogin(email.value, password.value);
     const redirectUrl = route.query.redirect;
-    router.push(redirectUrl && !redirectUrl.includes('/login') ? redirectUrl : '/admin-portal');
+    router.push(redirectUrl && !redirectUrl.includes('/login') ? redirectUrl : '/gzenadmin');
   } catch (err) {
     errorMessage.value = err.message || (langStore.isKhmer ? 'ការចូលប្រើប្រាស់ត្រូវបានបដិសេធ អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ' : 'Access Denied: Invalid administrator credentials or insufficient clearance.');
   } finally {

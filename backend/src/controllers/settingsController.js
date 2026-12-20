@@ -1,9 +1,11 @@
 const { Setting } = require('../models');
-const { supabase } = require('../config/supabase');
+const { supabase, SUPABASE_URL } = require('../config/supabase');
+const { settingService } = require('../services/dataService');
+const emailService = require('../services/emailService');
 
 const DEFAULT_SETTINGS = {
-  announcementActive: true,
-  announcementText: '⚡ Express 1-hour delivery across Toul Kork, BKK1, & Daun Penh | Scan & Pay via KHQR / ABA Bank',
+  announcementActive: false,
+  announcementText: '',
   announcementType: 'emerald',
   storeName: 'G-Zen Phone Store',
   storePhone: '+855 23 999 888 / 012 345 678',
@@ -12,13 +14,40 @@ const DEFAULT_SETTINGS = {
   telegramSupport: '@Lee_min_roth',
   freeShippingThreshold: 200,
   bannerNotice: 'Official Apple & Samsung Flagship Retailer in Phnom Penh',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  emailProvider: process.env.EMAIL_PROVIDER || 'auto',
+  supabaseFunctionName: process.env.SUPABASE_RECEIPT_FUNCTION || 'send-receipt',
+  supabaseEdgeFunctionUrl: process.env.SUPABASE_RECEIPT_FUNCTION_URL || '',
+  supabaseFromEmail: process.env.SUPABASE_RECEIPT_FROM || 'onboarding@resend.dev',
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: Number(process.env.SMTP_PORT || 465),
+  smtpUser: process.env.SMTP_USER || '',
+  smtpFromName: process.env.SMTP_FROM_NAME || 'G-Zen Phone Store',
 };
+
+function sanitizePublicSettings(settings) {
+  const clean = { ...settings };
+  const hasPass = Boolean((clean.smtpPass && String(clean.smtpPass).trim()) || (process.env.SMTP_PASS && process.env.SMTP_PASS.trim()));
+  const hasSupabaseSecret = Boolean((clean.supabaseFunctionSecret && String(clean.supabaseFunctionSecret).trim()) || (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY.trim()));
+  delete clean.smtpPass;
+  delete clean.supabaseFunctionSecret;
+  clean.smtpHasPass = hasPass;
+  clean.supabaseHasSecret = hasSupabaseSecret;
+  clean.supabaseFunctionsBaseUrl = `${SUPABASE_URL}/functions/v1`;
+  clean.smtpConfigured = Boolean(
+    ((clean.smtpHost && String(clean.smtpHost).trim()) || (clean.smtpUser && String(clean.smtpUser).toLowerCase().endsWith('@gmail.com'))) &&
+    clean.smtpUser &&
+    hasPass
+  );
+  clean.supabaseEmailConfigured = clean.emailProvider === 'supabase';
+  return clean;
+}
 
 exports.getSettings = async (req, res) => {
   try {
     const settings = { ...DEFAULT_SETTINGS };
 
-    // 1. Try Supabase
+    // 1. Try Supabase first
     try {
       const { data, error } = await supabase.from('settings').select('*');
       if (!error && data && data.length > 0) {
@@ -29,11 +58,10 @@ exports.getSettings = async (req, res) => {
             settings[row.key] = row.value;
           }
         }
-        return res.status(200).json({ success: true, settings });
       }
     } catch (e) {}
 
-    // 2. Try SQLite
+    // 2. Merge local SQLite settings so locally saved SMTP / OAuth settings always apply
     try {
       if (Setting && typeof Setting.findAll === 'function') {
         const records = await Setting.findAll();
@@ -49,38 +77,60 @@ exports.getSettings = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      settings,
+      settings: sanitizePublicSettings(settings),
     });
   } catch (error) {
     console.error('Get settings error:', error);
-    return res.status(200).json({ success: true, settings: DEFAULT_SETTINGS });
+    return res.status(200).json({ success: true, settings: sanitizePublicSettings(DEFAULT_SETTINGS) });
   }
 };
 
 exports.updateSettings = async (req, res) => {
   try {
-    const updates = req.body;
-    for (const [key, val] of Object.entries(updates)) {
-      const stringValue = typeof val === 'object' ? JSON.stringify(val) : String(val);
-      try {
-        await supabase.from('settings').upsert({ key, value: stringValue });
-      } catch (e) {}
+    const updates = { ...(req.body || {}) };
+    if (updates.clearSmtpPass) {
+      await settingService.setSetting('smtpPass', '');
+      delete updates.clearSmtpPass;
+      delete updates.smtpPass;
+    } else if (updates.smtpPass !== undefined && !String(updates.smtpPass).trim()) {
+      delete updates.smtpPass;
+    }
 
-      try {
-        if (Setting && typeof Setting.upsert === 'function') {
-          await Setting.upsert({ key, value: stringValue });
-        }
-      } catch (e) {}
+    if (updates.clearSupabaseSecret) {
+      await settingService.setSetting('supabaseFunctionSecret', '');
+      delete updates.clearSupabaseSecret;
+      delete updates.supabaseFunctionSecret;
+    } else if (updates.supabaseFunctionSecret !== undefined && !String(updates.supabaseFunctionSecret).trim()) {
+      delete updates.supabaseFunctionSecret;
+    }
+
+    for (const [key, val] of Object.entries(updates)) {
+      await settingService.setSetting(key, val);
     }
 
     return res.status(200).json({
       success: true,
       message: 'Store settings updated successfully.',
-      settings: updates,
+      settings: sanitizePublicSettings(updates),
     });
   } catch (error) {
     console.error('Update settings error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update settings.' });
+  }
+};
+
+exports.testEmailReceipt = async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    const result = await emailService.sendTestReceiptEmail(email);
+    return res.status(200).json({
+      success: true,
+      result,
+      message: result.message,
+    });
+  } catch (error) {
+    console.error('Test email receipt error:', error);
+    return res.status(400).json({ success: false, message: error.message || 'Failed to send test email receipt.' });
   }
 };
 

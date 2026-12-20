@@ -226,14 +226,14 @@ const selectTheme = (theme) => {
             @click="selectTheme('light')"
             class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
             :class="themeStore.isLight 
-              ? 'bg-amber-400/20 text-amber-600 font-bold border border-amber-400/30' 
+              ? 'bg-emerald-500/15 text-emerald-600 font-bold border border-emerald-500/30' 
               : (themeStore.isLight ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white')"
           >
             <div class="flex items-center gap-2.5">
-              <Sun class="w-4 h-4" :class="themeStore.isLight ? 'text-amber-500 fill-amber-400' : 'text-slate-400'" />
+              <Sun class="w-4 h-4 text-amber-500 fill-amber-400" />
               <span>{{ langStore.isKhmer ? 'ស្បែកពន្លឺ' : 'Bright Theme' }}</span>
             </div>
-            <Check v-if="themeStore.isLight" class="w-4 h-4 text-amber-500 stroke-[2.5]" />
+            <Check v-if="themeStore.isLight" class="w-4 h-4 text-emerald-600 stroke-[2.5]" />
           </button>
         </div>
       </div>

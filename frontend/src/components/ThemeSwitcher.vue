@@ -45,7 +45,7 @@ const langStore = useLanguageStore();
       @click="themeStore.setTheme('light')"
       class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer text-xs font-semibold"
       :class="themeStore.isLight 
-        ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20' 
+        ? 'bg-white text-slate-900 font-bold shadow-sm border border-slate-300' 
         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
       :title="langStore.isKhmer ? 'ស្បែកពន្លឺ' : 'Bright Theme (Daylight)'"
     >

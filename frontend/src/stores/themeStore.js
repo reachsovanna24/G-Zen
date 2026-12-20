@@ -1,10 +1,21 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
+const THEME_STORAGE_KEY = 'gzen_theme_mode';
+const LEGACY_THEME_STORAGE_KEY = 'gzen_theme';
+
 export const useThemeStore = defineStore('theme', () => {
-  // Read saved theme from localStorage, default to 'dark'
-  const savedTheme = (typeof window !== 'undefined' && localStorage.getItem('gzen_theme')) || 'dark';
-  const currentTheme = ref(savedTheme);
+  const resolveInitialTheme = () => {
+    if (typeof window === 'undefined') return 'dark';
+    if (localStorage.getItem(LEGACY_THEME_STORAGE_KEY) !== null) {
+      localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+    }
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'light' ? 'light' : 'dark';
+  };
+
+  // Default to Dark Theme on initial visit and after clearing legacy light state
+  const currentTheme = ref(resolveInitialTheme());
 
   const isDark = computed(() => currentTheme.value === 'dark');
   const isLight = computed(() => currentTheme.value === 'light');
@@ -27,11 +38,12 @@ export const useThemeStore = defineStore('theme', () => {
   applyThemeToDOM(currentTheme.value);
 
   const setTheme = (theme) => {
-    currentTheme.value = theme;
+    const normalized = theme === 'light' ? 'light' : 'dark';
+    currentTheme.value = normalized;
     if (typeof window !== 'undefined') {
-      localStorage.setItem('gzen_theme', theme);
+      localStorage.setItem(THEME_STORAGE_KEY, normalized);
     }
-    applyThemeToDOM(theme);
+    applyThemeToDOM(normalized);
   };
 
   const toggleTheme = () => {

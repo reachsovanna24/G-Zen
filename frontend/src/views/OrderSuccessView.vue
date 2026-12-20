@@ -16,7 +16,11 @@ import {
   ArrowRight,
   ShieldCheck,
   QrCode,
-  Sparkles
+  Sparkles,
+  Mail,
+  Printer,
+  RefreshCw,
+  ExternalLink
 } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -27,6 +31,8 @@ const orderNumber = route.params.orderNumber;
 const order = ref(null);
 const loading = ref(true);
 const isPayModalOpen = ref(false);
+const isResendingReceipt = ref(false);
+const receiptFeedback = ref('');
 
 const isPaidOrCOD = computed(() => {
   if (!order.value) return false;
@@ -44,6 +50,9 @@ const onPaymentSuccess = (res) => {
     order.value.paymentStatus = 'Paid';
     if (res.transactionRef) order.value.transactionRef = res.transactionRef;
     if (res.settlement) order.value.settlementData = res.settlement;
+    if (res.receiptNotification?.sent) {
+      receiptFeedback.value = res.receiptNotification.message;
+    }
   }
   isPayModalOpen.value = false;
   confetti({
@@ -51,6 +60,25 @@ const onPaymentSuccess = (res) => {
     spread: 80,
     origin: { y: 0.6 }
   });
+};
+
+const resendEmailReceipt = async () => {
+  if (!order.value) return;
+  isResendingReceipt.value = true;
+  receiptFeedback.value = '';
+  try {
+    const res = await api.post(`/orders/receipt/${order.value.orderNumber}/resend`, {
+      email: order.value.shippingAddress?.receiptEmail || undefined,
+    });
+    if (res.success) {
+      if (res.order) order.value = res.order;
+      receiptFeedback.value = res.message || 'Receipt email dispatched!';
+    }
+  } catch (err) {
+    receiptFeedback.value = err.message || 'Could not resend receipt.';
+  } finally {
+    isResendingReceipt.value = false;
+  }
 };
 
 onMounted(async () => {
@@ -163,7 +191,24 @@ onMounted(async () => {
           </div>
           <div>
             <div class="text-slate-400">{{ langStore.t('orderSuccess.deliveryDistrict') }}</div>
-            <div class="font-bold text-emerald-400 mt-0.5">{{ order.shippingAddress.district }}</div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <span class="font-bold text-emerald-400">{{ order.shippingAddress.district }}</span>
+              <span
+                v-if="order.shippingAddress?.deliveryMethod"
+                :class="[
+                  'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold',
+                  order.shippingAddress.deliveryMethod === 'VET Express' ? 'badge-vet'
+                    : order.shippingAddress.deliveryMethod === 'J&T Express' ? 'badge-jt'
+                    : order.shippingAddress.deliveryMethod === 'Store Pickup' ? 'badge-pickup'
+                    : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                ]"
+              >
+                {{ order.shippingAddress.deliveryMethod }}
+              </span>
+            </div>
+            <div v-if="order.shippingAddress?.courierBranch" class="text-amber-400 text-[11px] font-semibold mt-0.5">
+              {{ order.shippingAddress.courierBranch }}
+            </div>
             <div class="text-slate-400 text-[11px]">{{ order.shippingAddress.addressNote }}</div>
           </div>
           <div>
@@ -192,6 +237,69 @@ onMounted(async () => {
             <div class="text-slate-400">{{ langStore.t('orderSuccess.totalAmount') }}</div>
             <div class="font-black text-emerald-400 text-base mt-0.5">${{ order.totalAmount.toLocaleString() }}</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Digital Email Receipt Card -->
+      <div v-if="order" class="p-4 sm:p-5 rounded-xl sm:rounded-2xl bg-slate-950/70 border border-slate-800 text-left space-y-3 text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+              <Mail class="w-4 h-4" />
+            </div>
+            <div>
+              <div class="font-bold text-white">{{ langStore.t('orderSuccess.emailReceiptTitle') }}</div>
+              <div class="text-slate-400 text-[11px]" v-if="order.shippingAddress?.receiptEmail">
+                {{
+                  order.shippingAddress?.receiptMode === 'supabase'
+                    ? langStore.t('orderSuccess.emailReceiptSupabaseSent')
+                    : order.shippingAddress?.receiptMode === 'smtp'
+                      ? langStore.t('orderSuccess.emailReceiptSent')
+                      : order.shippingAddress?.receiptMode === 'ethereal'
+                        ? langStore.t('orderSuccess.emailReceiptTestSent')
+                        : langStore.t('orderSuccess.emailReceiptReady')
+                }}
+                <strong class="text-emerald-400">{{ order.shippingAddress.receiptEmail }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              :href="`/api/orders/receipt/${encodeURIComponent(order.orderNumber)}`"
+              target="_blank"
+              rel="noopener"
+              class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold border border-slate-700 inline-flex items-center gap-1.5 transition-all"
+            >
+              <Printer class="w-3.5 h-3.5 text-emerald-400" />
+              <span>{{ langStore.t('orderSuccess.viewPrintReceipt') }}</span>
+            </a>
+
+            <a
+              v-if="order.shippingAddress?.receiptPreviewUrl"
+              :href="order.shippingAddress.receiptPreviewUrl"
+              target="_blank"
+              rel="noopener"
+              class="px-3 py-2 rounded-xl bg-blue-950/60 hover:bg-blue-900/60 text-blue-300 font-semibold border border-blue-800/60 inline-flex items-center gap-1.5 transition-all"
+            >
+              <ExternalLink class="w-3.5 h-3.5" />
+              <span>{{ langStore.t('orderSuccess.openTestInbox') }}</span>
+            </a>
+
+            <button
+              type="button"
+              @click="resendEmailReceipt"
+              :disabled="isResendingReceipt"
+              class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold border border-emerald-500/30 inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isResendingReceipt }" />
+              <span>{{ isResendingReceipt ? langStore.t('orderSuccess.sendingReceiptBtn') : langStore.t('orderSuccess.resendReceiptBtn') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="receiptFeedback" class="text-[11px] font-semibold text-emerald-400 pt-1">
+          {{ receiptFeedback }}
         </div>
       </div>
 

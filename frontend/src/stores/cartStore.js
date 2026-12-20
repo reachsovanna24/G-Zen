@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 
-const DISTRICT_FEES = {
+const PHNOM_PENH_FEES = {
   'Toul Kork': 1.5,
   'BKK1 (Boeung Keng Kang)': 1.5,
   'Daun Penh': 1.5,
@@ -11,8 +11,56 @@ const DISTRICT_FEES = {
   'Meanchey': 2.0,
   'Russey Keo': 2.5,
   'Dangkao': 3.0,
-  'Other / Express': 3.0,
+  'Chbar Ampov': 2.5,
+  'Por Sen Chey': 2.5,
+  'Kamboul': 3.0,
 };
+
+const CAMBODIA_PROVINCE_LIST = [
+  'Siem Reap',
+  'Battambang',
+  'Preah Sihanouk (Sihanoukville)',
+  'Kandal (Ta Khmau)',
+  'Kampong Cham',
+  'Kampot',
+  'Kep',
+  'Takeo',
+  'Banteay Meanchey (Poipet)',
+  'Prey Veng',
+  'Svay Rieng',
+  'Kampong Speu',
+  'Kampong Chhnang',
+  'Kampong Thom',
+  'Pursat',
+  'Kratie',
+  'Koh Kong',
+  'Tboung Khmum',
+  'Pailin',
+  'Stung Treng',
+  'Preah Vihear',
+  'Oddar Meanchey',
+  'Mondulkiri',
+  'Ratanakiri',
+];
+
+const NATIONWIDE_COURIER_FEE = 2.5;
+const DISTRICT_FEES = {
+  ...PHNOM_PENH_FEES,
+  ...Object.fromEntries(CAMBODIA_PROVINCE_LIST.map((p) => [p, NATIONWIDE_COURIER_FEE])),
+};
+
+const DELIVERY_CARRIERS = [
+  { id: 'Phnom Penh Express', feeLabel: '$1.50 - $3.00', scope: 'phnom_penh' },
+  { id: 'VET Express', feeLabel: '$2.50', scope: 'cambodia' },
+  { id: 'J&T Express', feeLabel: '$2.50', scope: 'cambodia' },
+  { id: 'Store Pickup', feeLabel: '$0.00', scope: 'pickup' },
+];
+
+function computeFee(district, deliveryMethod) {
+  if (deliveryMethod === 'Store Pickup') return 0;
+  if (deliveryMethod === 'VET Express' || deliveryMethod === 'J&T Express') return NATIONWIDE_COURIER_FEE;
+  return DISTRICT_FEES[district] !== undefined ? DISTRICT_FEES[district] : 2.0;
+}
 
 export const useCartStore = defineStore('cart', {
   state: () => {
@@ -26,6 +74,7 @@ export const useCartStore = defineStore('cart', {
       items: savedItems,
       isCartOpen: false,
       selectedDistrict: 'Toul Kork',
+      deliveryMethod: 'Phnom Penh Express',
       paymentMethod: 'KHQR', // default preferred in Cambodia
     };
   },
@@ -38,15 +87,18 @@ export const useCartStore = defineStore('cart', {
     },
     deliveryFee: (state) => {
       if (state.items.length === 0) return 0;
-      return DISTRICT_FEES[state.selectedDistrict] || 2.0;
+      return computeFee(state.selectedDistrict, state.deliveryMethod);
     },
     total: (state) => {
       if (state.items.length === 0) return 0;
-      const fee = DISTRICT_FEES[state.selectedDistrict] || 2.0;
+      const fee = computeFee(state.selectedDistrict, state.deliveryMethod);
       const sum = state.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
       return parseFloat((sum + fee).toFixed(2));
     },
-    districts: () => Object.keys(DISTRICT_FEES),
+    phnomPenhDistricts: () => Object.keys(PHNOM_PENH_FEES),
+    cambodiaProvinces: () => CAMBODIA_PROVINCE_LIST,
+    districts: () => [...Object.keys(PHNOM_PENH_FEES), ...CAMBODIA_PROVINCE_LIST],
+    deliveryCarriers: () => DELIVERY_CARRIERS,
   },
 
   actions: {
@@ -111,6 +163,18 @@ export const useCartStore = defineStore('cart', {
 
     setDistrict(district) {
       this.selectedDistrict = district;
+      if (CAMBODIA_PROVINCE_LIST.includes(district) && (this.deliveryMethod === 'Phnom Penh Express' || this.deliveryMethod === 'Store Pickup')) {
+        this.deliveryMethod = 'VET Express';
+      } else if (PHNOM_PENH_FEES[district] !== undefined && (this.deliveryMethod === 'VET Express' || this.deliveryMethod === 'J&T Express')) {
+        // Keep chosen courier if customer explicitly picked VET/J&T inside Phnom Penh, otherwise Phnom Penh Express works seamlessly
+      }
+    },
+
+    setDeliveryMethod(method) {
+      this.deliveryMethod = method;
+      if (method === 'Phnom Penh Express' && CAMBODIA_PROVINCE_LIST.includes(this.selectedDistrict)) {
+        this.selectedDistrict = 'Toul Kork';
+      }
     },
 
     setPaymentMethod(method) {

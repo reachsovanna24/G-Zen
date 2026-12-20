@@ -32,8 +32,21 @@ const quantity = ref(1);
 const activeImage = ref('');
 
 const handleImageError = (e) => {
-  e.target.src = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop&q=80';
+  e.target.onerror = null;
+  e.target.src = 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80';
 };
+
+const galleryImages = computed(() => {
+  if (!product.value) return [];
+  const list = [];
+  if (product.value.image) list.push(product.value.image);
+  if (Array.isArray(product.value.images)) {
+    product.value.images.forEach(img => {
+      if (img && !list.includes(img)) list.push(img);
+    });
+  }
+  return list;
+});
 
 onMounted(async () => {
   try {
@@ -99,9 +112,9 @@ const categoryLabel = computed(() => {
         </div>
 
         <!-- Thumbnails if multiple -->
-        <div v-if="product.images && product.images.length > 1" class="flex gap-3 overflow-x-auto pb-2">
+        <div v-if="galleryImages.length > 1" class="flex gap-3 overflow-x-auto pb-2">
           <button 
-            v-for="(img, idx) in product.images" 
+            v-for="(img, idx) in galleryImages" 
             :key="idx"
             @click="activeImage = img"
             class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all p-1 bg-slate-900 shrink-0 cursor-pointer"

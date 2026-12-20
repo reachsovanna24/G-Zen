@@ -16,6 +16,75 @@ const REQUEST_HEADERS = {
 // In-memory settlement overrides for local testing / instant simulation
 const localSettlementCache = new Map();
 
+function tlv(tag, value) {
+  const str = String(value);
+  const len = str.length < 10 ? `0${str.length}` : String(str.length);
+  return `${tag}${len}${str}`;
+}
+
+function crc16CcittFalse(input) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < input.length; i++) {
+    crc ^= input.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+      crc &= 0xFFFF;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+function buildEmvcoKhqrString({
+  accountId,
+  merchantName,
+  merchantCity,
+  amount,
+  currency,
+  billNumber,
+  storeLabel,
+  terminalLabel,
+}) {
+  const numericAmount = parseFloat(parseFloat(amount).toFixed(2));
+  const currUpper = String(currency || 'USD').toUpperCase();
+  const currCode = currUpper === 'KHR' ? '116' : '840';
+  const amountStr = currUpper === 'KHR' ? String(Math.round(numericAmount)) : numericAmount.toFixed(2);
+
+  const tag00 = tlv('00', '01');
+  const tag01 = tlv('01', '12');
+  const tag29 = tlv('29', tlv('00', accountId));
+  const tag52 = tlv('52', '5999');
+  const tag53 = tlv('53', currCode);
+  const tag54 = tlv('54', amountStr);
+  const tag58 = tlv('58', 'KH');
+  const tag59 = tlv('59', String(merchantName || DEFAULT_MERCHANT_NAME).slice(0, 25));
+  const tag60 = tlv('60', String(merchantCity || DEFAULT_MERCHANT_CITY).slice(0, 15));
+
+  const tag62 = tlv(
+    '62',
+    tlv('01', String(billNumber).slice(0, 25)) +
+    tlv('03', String(storeLabel || 'G-Zen Flagship').slice(0, 25)) +
+    tlv('07', String(terminalLabel || 'POS-01').slice(0, 25))
+  );
+
+  const nowMs = Date.now();
+  const expMs = nowMs + 180 * 1000;
+  const tag99 = tlv('99', tlv('00', String(nowMs)) + tlv('01', String(expMs)));
+
+  const body = `${tag00}${tag01}${tag29}${tag52}${tag53}${tag54}${tag58}${tag59}${tag60}${tag62}${tag99}6304`;
+  return `${body}${crc16CcittFalse(body)}`;
+}
+
+function sanitizePublicKhqr(khqr) {
+  if (!khqr) return null;
+  const { accountId, raw, ...safe } = khqr;
+  const resolvedScheme = safe.bakongScheme || (safe.qrString ? `bakong://qr?data=${encodeURIComponent(safe.qrString)}` : safe.deeplink);
+  return {
+    ...safe,
+    deeplink: resolvedScheme || safe.deeplink,
+    bakongScheme: resolvedScheme,
+  };
+}
+
 /**
  * Generate Bakong KHQR EMVCo string, MD5 hash, and QR Image
  */
@@ -51,7 +120,11 @@ async function generateKhqr({
 
     if (response.ok) {
       const data = await response.json();
-      if (data && (data.md5 || data.qrString || data.qrImage)) {
+      const qrStr = data.qrString || data.qr;
+      if (data && (data.md5 || qrStr || data.qrImage)) {
+        const computedMd5 = data.md5 || (qrStr ? crypto.createHash('md5').update(qrStr).digest('hex') : null);
+        const qrImg = data.qrImage || data.qrDataUrl || (qrStr ? `https://api.qrserver.com/v1/create-qr-code/?size=360x360&ecc=M&margin=12&data=${encodeURIComponent(qrStr)}` : null);
+        const scheme = data.bakongScheme || (qrStr ? `bakong://qr?data=${encodeURIComponent(qrStr)}` : data.deeplink);
         return {
           success: true,
           gateway: GATEWAY_URL,
@@ -60,12 +133,12 @@ async function generateKhqr({
           amount: data.amount !== undefined ? data.amount : numericAmount,
           currency: data.currency || currency,
           billNumber: data.billNumber || String(billNumber),
-          md5: data.md5,
-          qrString: data.qrString || data.qr,
-          qrImage: data.qrImage || data.qrDataUrl,
-          deeplink: data.deeplink,
-          bakongScheme: data.bakongScheme,
-          checkUrl: data.checkUrl || `/api/v1/check/${data.md5}`,
+          md5: computedMd5,
+          qrString: qrStr,
+          qrImage: qrImg,
+          deeplink: scheme || data.deeplink,
+          bakongScheme: scheme,
+          checkUrl: data.checkUrl || `/api/v1/check/${computedMd5}`,
           expiresInSeconds: 180, // 3-minute payment window
           expiresAt: Date.now() + (180 * 1000),
           raw: data,
@@ -77,13 +150,20 @@ async function generateKhqr({
     console.warn('[Bakong Service] Gateway connection failed or timed out:', error.message);
   }
 
-  // Resilient fallback generator if network or gateway is unavailable
-  const fallbackMd5 = crypto.createHash('md5').update(`${billNumber}-${numericAmount}-${currency}-${Date.now()}`).digest('hex');
-  const accSubtag = `00${accountId.length < 10 ? '0' + accountId.length : accountId.length}${accountId}`;
-  const tag29 = `29${accSubtag.length < 10 ? '0' + accSubtag.length : accSubtag.length}${accSubtag}`;
-  const fallbackQrString = `000201010212${tag29}5204599953038405404${numericAmount.toFixed(2)}5802KH59${merchantName.length < 10 ? '0' + merchantName.length : merchantName.length}${merchantName}6010Phnom Penh62160112${billNumber}99340013${Date.now()}6304`;
-  const fallbackQrImage = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(fallbackQrString)}`;
-  const fallbackDeeplink = `https://bakong.page.link/?link=${encodeURIComponent(fallbackQrString)}&apn=kh.gov.nbc.bakong&ibi=kh.gov.nbc.bakong&isi=1450098909`;
+  // Resilient EMVCo KHQR CRC-16 fallback generator if network or gateway is unavailable
+  const fallbackQrString = buildEmvcoKhqrString({
+    accountId,
+    merchantName,
+    merchantCity,
+    amount: numericAmount,
+    currency,
+    billNumber,
+    storeLabel,
+    terminalLabel,
+  });
+  const fallbackMd5 = crypto.createHash('md5').update(fallbackQrString).digest('hex');
+  const fallbackQrImage = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&ecc=M&margin=12&data=${encodeURIComponent(fallbackQrString)}`;
+  const fallbackScheme = `bakong://qr?data=${encodeURIComponent(fallbackQrString)}`;
 
   return {
     success: true,
@@ -97,8 +177,8 @@ async function generateKhqr({
     md5: fallbackMd5,
     qrString: fallbackQrString,
     qrImage: fallbackQrImage,
-    deeplink: fallbackDeeplink,
-    bakongScheme: `bakong://qr?data=${encodeURIComponent(fallbackQrString)}`,
+    deeplink: fallbackScheme,
+    bakongScheme: fallbackScheme,
     checkUrl: `/api/v1/check/${fallbackMd5}`,
     expiresInSeconds: 180, // 3-minute payment window
     expiresAt: Date.now() + (180 * 1000),
@@ -231,6 +311,7 @@ async function checkGatewayHealth() {
 
 module.exports = {
   generateKhqr,
+  sanitizePublicKhqr,
   checkSettlement,
   recordLocalSettlement,
   checkGatewayHealth,

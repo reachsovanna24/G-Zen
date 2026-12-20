@@ -37,7 +37,10 @@ import {
   SlidersHorizontal,
   ChevronRight,
   UploadCloud,
-  FolderOpen
+  FolderOpen,
+  Mail,
+  Printer,
+  Send
 } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -71,7 +74,7 @@ const productForm = ref({
   price: 999,
   originalPrice: 1099,
   stock: 15,
-  image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80',
+  image: 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80',
   brand: 'Apple',
   description: 'Official flagship smartphone with 1 Year Official Warranty in Cambodia.',
   specs: {
@@ -86,7 +89,7 @@ const productForm = ref({
 
 // Image Presets for rapid admin product creation
 const imagePresets = [
-  { label: 'iPhone 16 Pro', url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80' },
+  { label: 'iPhone 16 Pro', url: 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80' },
   { label: 'Samsung S25', url: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=800&auto=format&fit=crop&q=80' },
   { label: 'iPad Pro', url: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80' },
   { label: 'MacBook Pro', url: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=80' },
@@ -190,6 +193,27 @@ const handleDrop = (e) => {
 const orderSearch = ref('');
 const orderFilter = ref('All');
 const selectedOrder = ref(null);
+const selectedOrderEmail = ref('');
+const orderReceiptNotice = ref(null);
+const isResendingOrderReceipt = ref(false);
+
+const resolveOrderCustomerEmail = (order) => {
+  if (!order) return '';
+  if (order.shippingAddress?.receiptEmail) return order.shippingAddress.receiptEmail;
+  if (order.shippingAddress?.email) return order.shippingAddress.email;
+  if (order.guestInfo?.email) return order.guestInfo.email;
+  if (order.userId) {
+    const matched = users.value.find((u) => Number(u.id) === Number(order.userId));
+    if (matched?.email) return matched.email;
+  }
+  return '';
+};
+
+const openOrderModal = (order) => {
+  selectedOrder.value = order;
+  selectedOrderEmail.value = resolveOrderCustomerEmail(order);
+  orderReceiptNotice.value = null;
+};
 
 // Repair Management States
 const repairSearch = ref('');
@@ -212,16 +236,33 @@ const fetchAdminData = async () => {
   error.value = '';
 
   try {
-    const [ordersRes, repairsRes, usersRes] = await Promise.all([
+    const [ordersRes, repairsRes, usersRes, settingsRes] = await Promise.all([
       api.get('/orders/admin/all'),
       api.get('/repairs/admin/all'),
       api.get('/auth/admin/users'),
+      api.get('/settings').catch(() => null),
       productStore.fetchProducts(),
     ]);
 
     if (ordersRes.success) orders.value = ordersRes.orders;
     if (repairsRes.success) repairs.value = repairsRes.bookings;
     if (usersRes.success) users.value = usersRes.users;
+    if (settingsRes?.success && settingsRes.settings) {
+      googleClientIdInput.value = settingsRes.settings.googleClientId || '';
+      emailProviderMode.value = settingsRes.settings.emailProvider || 'auto';
+      supabaseMailForm.value.supabaseFunctionName = settingsRes.settings.supabaseFunctionName || 'send-receipt';
+      supabaseMailForm.value.supabaseEdgeFunctionUrl = settingsRes.settings.supabaseEdgeFunctionUrl || '';
+      supabaseMailForm.value.supabaseFromEmail = settingsRes.settings.supabaseFromEmail || 'onboarding@resend.dev';
+      supabaseFunctionsBaseUrl.value = settingsRes.settings.supabaseFunctionsBaseUrl || 'https://mlifkhiluwdlutmmzrcr.supabase.co/functions/v1';
+      supabaseHasSecret.value = Boolean(settingsRes.settings.supabaseHasSecret);
+      supabaseEmailConfigured.value = Boolean(settingsRes.settings.supabaseEmailConfigured);
+      smtpForm.value.smtpHost = settingsRes.settings.smtpHost || 'smtp.gmail.com';
+      smtpForm.value.smtpPort = Number(settingsRes.settings.smtpPort || 465);
+      smtpForm.value.smtpUser = settingsRes.settings.smtpUser || '';
+      smtpForm.value.smtpFromName = settingsRes.settings.smtpFromName || 'G-Zen Phone Store';
+      smtpHasPass.value = Boolean(settingsRes.settings.smtpHasPass);
+      smtpConfigured.value = Boolean(settingsRes.settings.smtpConfigured);
+    }
   } catch (err) {
     console.error('Fetch admin error:', err);
     error.value = err.message || 'Failed to load enterprise data.';
@@ -329,7 +370,7 @@ const openAddProductModal = () => {
     price: 999,
     originalPrice: 1099,
     stock: 12,
-    image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80',
+    image: 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80',
     brand: 'Apple',
     description: 'Official flagship smartphone with 1 Year Official Warranty in Cambodia.',
     specs: {
@@ -409,11 +450,28 @@ const deleteProduct = async (id, name) => {
 };
 
 // Actions: Orders
+const applyOrderUpdate = (updatedOrder) => {
+  if (!updatedOrder) return;
+  const idx = orders.value.findIndex((o) => o.id === updatedOrder.id);
+  if (idx !== -1) orders.value[idx] = updatedOrder;
+  if (selectedOrder.value?.id === updatedOrder.id) {
+    selectedOrder.value = updatedOrder;
+  }
+};
+
 const updateOrderStatus = async (order, newStatus) => {
   try {
     const res = await api.put(`/orders/admin/${order.id}/status`, { status: newStatus });
     if (res.success) {
       order.status = newStatus;
+      if (res.order) applyOrderUpdate(res.order);
+      if (res.receiptNotification) {
+        orderReceiptNotice.value = {
+          orderNumber: order.orderNumber,
+          success: true,
+          ...res.receiptNotification,
+        };
+      }
     }
   } catch (err) {
     alert('Failed to update order status: ' + err.message);
@@ -425,6 +483,14 @@ const updatePaymentStatus = async (order, newPaymentStatus) => {
     const res = await api.put(`/orders/admin/${order.id}/status`, { paymentStatus: newPaymentStatus });
     if (res.success) {
       order.paymentStatus = newPaymentStatus;
+      if (res.order) applyOrderUpdate(res.order);
+      if (res.receiptNotification) {
+        orderReceiptNotice.value = {
+          orderNumber: order.orderNumber,
+          success: true,
+          ...res.receiptNotification,
+        };
+      }
     }
   } catch (err) {
     alert('Failed to update payment status: ' + err.message);
@@ -439,6 +505,14 @@ const verifyBakongSettlement = async (order) => {
     const res = await api.get(`/orders/verify-payment/${order.id}`);
     if (res.paid) {
       order.paymentStatus = 'Paid';
+      if (res.order) applyOrderUpdate(res.order);
+      if (res.receiptNotification) {
+        orderReceiptNotice.value = {
+          orderNumber: order.orderNumber,
+          success: true,
+          ...res.receiptNotification,
+        };
+      }
       if (res.order?.transactionRef) order.transactionRef = res.order.transactionRef;
       alert(`✅ Settlement Confirmed on NBC Ledger!\nOrder #${order.orderNumber}\nAmount: $${order.totalAmount}\nRef: ${order.transactionRef || res.settlement?.hash || 'Confirmed'}`);
     } else {
@@ -602,9 +676,235 @@ const syncAllToSupabase = async () => {
   }
 };
 
+// Google OAuth 2.0 Client ID Config
+const googleClientIdInput = ref('');
+const isSavingGoogleConfig = ref(false);
+const googleConfigMessage = ref('');
+const googleConfigError = ref('');
+
+// Email Receipt Configuration (Supabase Edge Function or Direct SMTP)
+const emailProviderMode = ref('auto');
+const supabaseMailForm = ref({
+  supabaseFunctionName: 'send-receipt',
+  supabaseEdgeFunctionUrl: '',
+  supabaseFromEmail: 'onboarding@resend.dev',
+  supabaseFunctionSecret: '',
+});
+const supabaseFunctionsBaseUrl = ref('https://mlifkhiluwdlutmmzrcr.supabase.co/functions/v1');
+const supabaseHasSecret = ref(false);
+const supabaseEmailConfigured = ref(false);
+
+const smtpForm = ref({
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 465,
+  smtpUser: '',
+  smtpPass: '',
+  smtpFromName: 'G-Zen Phone Store',
+});
+const smtpHasPass = ref(false);
+const smtpConfigured = ref(false);
+const testEmailTarget = ref('');
+const isSavingSmtp = ref(false);
+const isTestingSmtp = ref(false);
+const smtpConfigMessage = ref('');
+const smtpConfigError = ref('');
+const smtpTestPreviewUrl = ref('');
+
+const resolvedSupabaseFunctionUrl = computed(() => {
+  if (supabaseMailForm.value.supabaseEdgeFunctionUrl.trim()) {
+    return supabaseMailForm.value.supabaseEdgeFunctionUrl.trim();
+  }
+  const cleanFn = (supabaseMailForm.value.supabaseFunctionName || 'send-receipt').trim().replace(/^\/+/, '');
+  return `${supabaseFunctionsBaseUrl.value}/${cleanFn}`;
+});
+
+const applyGmailPreset = () => {
+  emailProviderMode.value = 'smtp';
+  smtpForm.value.smtpHost = 'smtp.gmail.com';
+  smtpForm.value.smtpPort = 465;
+};
+
+const saveSupabaseEmailSettings = async () => {
+  isSavingSmtp.value = true;
+  smtpConfigMessage.value = '';
+  smtpConfigError.value = '';
+  smtpTestPreviewUrl.value = '';
+  try {
+    const payload = {
+      emailProvider: 'supabase',
+      supabaseFunctionName: supabaseMailForm.value.supabaseFunctionName.trim() || 'send-receipt',
+      supabaseEdgeFunctionUrl: supabaseMailForm.value.supabaseEdgeFunctionUrl.trim(),
+      supabaseFromEmail: supabaseMailForm.value.supabaseFromEmail.trim() || 'onboarding@resend.dev',
+    };
+    if (supabaseMailForm.value.supabaseFunctionSecret.trim()) {
+      payload.supabaseFunctionSecret = supabaseMailForm.value.supabaseFunctionSecret.trim();
+    }
+    const res = await api.put('/settings', payload);
+    if (res.success) {
+      emailProviderMode.value = 'supabase';
+      supabaseEmailConfigured.value = true;
+      if (supabaseMailForm.value.supabaseFunctionSecret.trim()) {
+        supabaseHasSecret.value = true;
+        supabaseMailForm.value.supabaseFunctionSecret = '';
+      }
+      smtpConfigMessage.value = `Supabase Edge Function mailer enabled (${resolvedSupabaseFunctionUrl.value})! Deploy supabase/functions/send-receipt and click "Send Test Receipt".`;
+    }
+  } catch (err) {
+    smtpConfigError.value = err.message || 'Failed to save Supabase email configuration.';
+  } finally {
+    isSavingSmtp.value = false;
+  }
+};
+
+const saveSmtpSettings = async () => {
+  isSavingSmtp.value = true;
+  smtpConfigMessage.value = '';
+  smtpConfigError.value = '';
+  smtpTestPreviewUrl.value = '';
+  try {
+    const payload = {
+      emailProvider: 'smtp',
+      smtpHost: smtpForm.value.smtpHost.trim() || (smtpForm.value.smtpUser.trim().toLowerCase().endsWith('@gmail.com') ? 'smtp.gmail.com' : ''),
+      smtpPort: Number(smtpForm.value.smtpPort) || 465,
+      smtpUser: smtpForm.value.smtpUser.trim(),
+      smtpFromName: smtpForm.value.smtpFromName.trim() || 'G-Zen Phone Store',
+    };
+    if (smtpForm.value.smtpPass.trim()) {
+      payload.smtpPass = smtpForm.value.smtpPass.trim();
+    }
+    const res = await api.put('/settings', payload);
+    if (res.success) {
+      emailProviderMode.value = 'smtp';
+      supabaseEmailConfigured.value = false;
+      smtpForm.value.smtpHost = payload.smtpHost;
+      if (smtpForm.value.smtpPass.trim()) {
+        smtpHasPass.value = true;
+        smtpForm.value.smtpPass = '';
+      }
+      smtpConfigured.value = Boolean(payload.smtpHost && payload.smtpUser && smtpHasPass.value);
+      smtpConfigMessage.value = smtpConfigured.value
+        ? `Live SMTP saved for ${payload.smtpUser}! Click "Send Test Receipt" to verify real inbox delivery.`
+        : 'Saved partial SMTP settings. Add Sender Email and Gmail App Password to enable live inbox delivery.';
+    }
+  } catch (err) {
+    smtpConfigError.value = err.message || 'Failed to save SMTP settings.';
+  } finally {
+    isSavingSmtp.value = false;
+  }
+};
+
+const sendSmtpTestReceipt = async () => {
+  isTestingSmtp.value = true;
+  smtpConfigMessage.value = '';
+  smtpConfigError.value = '';
+  smtpTestPreviewUrl.value = '';
+  try {
+    const target = testEmailTarget.value.trim() || smtpForm.value.smtpUser.trim();
+    const res = await api.post('/settings/test-email', { email: target });
+    if (res.success) {
+      smtpTestPreviewUrl.value = res.result?.previewUrl || '';
+      smtpConfigMessage.value = res.message;
+    }
+  } catch (err) {
+    smtpConfigError.value = err.message || 'Failed to send test email receipt.';
+  } finally {
+    isTestingSmtp.value = false;
+  }
+};
+
+const resendAdminOrderReceipt = async (order, emailOverride = '') => {
+  isResendingOrderReceipt.value = true;
+  orderReceiptNotice.value = null;
+  try {
+    const email = (emailOverride || selectedOrderEmail.value || resolveOrderCustomerEmail(order)).trim();
+    const res = await api.post(`/orders/receipt/${order.orderNumber}/resend`, {
+      ...(email ? { email } : {}),
+    });
+    if (res.success) {
+      if (res.order) {
+        applyOrderUpdate(res.order);
+        selectedOrderEmail.value = resolveOrderCustomerEmail(res.order);
+      }
+      orderReceiptNotice.value = {
+        orderNumber: order.orderNumber,
+        success: true,
+        ...(res.receiptNotification || {}),
+        message: res.message,
+      };
+    }
+  } catch (err) {
+    orderReceiptNotice.value = {
+      orderNumber: order.orderNumber,
+      success: false,
+      deliveredToInbox: false,
+      message: err.message || 'Failed to resend receipt email.',
+    };
+  } finally {
+    isResendingOrderReceipt.value = false;
+  }
+};
+
+const confirmAndSendOrderReceipt = async (order) => {
+  if (!order) return;
+  isResendingOrderReceipt.value = true;
+  orderReceiptNotice.value = null;
+  try {
+    if (order.paymentStatus !== 'Paid') {
+      const payRes = await api.put(`/orders/admin/${order.id}/status`, {
+        paymentStatus: 'Paid',
+        status: order.status === 'Pending' ? 'QC Testing' : order.status,
+      });
+      if (payRes.order) applyOrderUpdate(payRes.order);
+      if (selectedOrderEmail.value.trim() && selectedOrderEmail.value.trim().toLowerCase() !== (payRes.order?.shippingAddress?.receiptEmail || '').toLowerCase()) {
+        await resendAdminOrderReceipt(payRes.order || order, selectedOrderEmail.value.trim());
+        return;
+      }
+      if (payRes.receiptNotification) {
+        orderReceiptNotice.value = {
+          orderNumber: order.orderNumber,
+          success: true,
+          ...payRes.receiptNotification,
+        };
+        return;
+      }
+    }
+    await resendAdminOrderReceipt(selectedOrder.value || order, selectedOrderEmail.value.trim());
+  } catch (err) {
+    orderReceiptNotice.value = {
+      orderNumber: order.orderNumber,
+      success: false,
+      message: err.message || 'Failed to confirm and send receipt.',
+    };
+  } finally {
+    isResendingOrderReceipt.value = false;
+  }
+};
+
+const saveGoogleClientId = async () => {
+  isSavingGoogleConfig.value = true;
+  googleConfigMessage.value = '';
+  googleConfigError.value = '';
+  try {
+    const res = await api.put('/settings', {
+      googleClientId: googleClientIdInput.value.trim(),
+    });
+    if (res.success) {
+      googleClientIdInput.value = res.settings?.googleClientId ?? googleClientIdInput.value.trim();
+      await authStore.fetchGoogleConfig(true);
+      googleConfigMessage.value = googleClientIdInput.value
+        ? 'Google OAuth Client ID saved! Live browser popup is now enabled.'
+        : 'Cleared Client ID. Visitors use direct email auto-connect.';
+    }
+  } catch (err) {
+    googleConfigError.value = err.message || 'Failed to save Google Client ID.';
+  } finally {
+    isSavingGoogleConfig.value = false;
+  }
+};
+
 const handleSignOut = () => {
   authStore.logout();
-  router.push('/admin-portal/login');
+  router.push('/gzenadmin/login');
 };
 </script>
 
@@ -621,7 +921,7 @@ const handleSignOut = () => {
           {{ langStore.t('admin.staffClearanceDesc') }}
         </p>
         <router-link 
-          to="/admin-portal/login"
+          to="/gzenadmin/login"
           class="inline-block px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg"
         >
           {{ langStore.t('admin.authenticateStaff') }}
@@ -1014,6 +1314,44 @@ const handleSignOut = () => {
             </div>
           </div>
 
+          <!-- Orders Receipt Dispatch Banner -->
+          <div
+            v-if="orderReceiptNotice && !selectedOrder"
+            class="p-3.5 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2"
+            :class="orderReceiptNotice.success && orderReceiptNotice.deliveredToInbox
+              ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-300'
+              : orderReceiptNotice.success
+                ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
+                : 'bg-red-950/40 border-red-800 text-red-300'"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <Mail class="w-4 h-4 shrink-0" />
+              <span class="truncate">
+                <strong class="font-mono">#{{ orderReceiptNotice.orderNumber }}</strong>: {{ orderReceiptNotice.message }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <a
+                v-if="orderReceiptNotice.previewUrl"
+                :href="orderReceiptNotice.previewUrl"
+                target="_blank"
+                rel="noopener"
+                class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold inline-flex items-center gap-1"
+              >
+                <ExternalLink class="w-3 h-3" />
+                <span>Open Preview</span>
+              </a>
+              <button
+                v-if="!smtpConfigured"
+                type="button"
+                @click="currentTab = 'database'"
+                class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold cursor-pointer"
+              >
+                Setup Gmail SMTP
+              </button>
+            </div>
+          </div>
+
           <!-- Orders Table -->
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left text-slate-300">
@@ -1035,7 +1373,25 @@ const handleSignOut = () => {
                     <div class="font-bold text-white">{{ order.shippingAddress?.fullName }}</div>
                     <div class="text-slate-400 text-[11px]">{{ order.shippingAddress?.phone }}</div>
                   </td>
-                  <td class="p-3.5 font-semibold text-emerald-400">{{ order.shippingAddress?.district }}</td>
+                  <td class="p-3.5">
+                    <div class="font-semibold text-emerald-400">{{ order.shippingAddress?.district }}</div>
+                    <div v-if="order.shippingAddress?.deliveryMethod" class="mt-1 flex flex-wrap items-center gap-1">
+                      <span
+                        :class="[
+                          'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold',
+                          order.shippingAddress.deliveryMethod === 'VET Express' ? 'badge-vet'
+                            : order.shippingAddress.deliveryMethod === 'J&T Express' ? 'badge-jt'
+                            : order.shippingAddress.deliveryMethod === 'Store Pickup' ? 'badge-pickup'
+                            : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        ]"
+                      >
+                        {{ order.shippingAddress.deliveryMethod }}
+                      </span>
+                    </div>
+                    <div v-if="order.shippingAddress?.courierBranch" class="text-[11px] text-amber-400 mt-0.5">
+                      {{ order.shippingAddress.courierBranch }}
+                    </div>
+                  </td>
                   <td class="p-3.5 font-extrabold text-white text-sm">${{ order.totalAmount?.toLocaleString() }}</td>
                   <td class="p-3.5">
                     <div class="font-semibold text-white flex items-center gap-1.5">
@@ -1080,7 +1436,7 @@ const handleSignOut = () => {
                     </select>
                   </td>
                   <td class="p-3.5 text-right space-x-1.5">
-                    <button @click="selectedOrder = order" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold border border-slate-700 cursor-pointer">
+                    <button @click="openOrderModal(order)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold border border-slate-700 cursor-pointer">
                       {{ langStore.t('admin.invoice') }}
                     </button>
                     <button @click="deleteOrder(order.id, order.orderNumber)" class="px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-400 font-bold border border-red-900 cursor-pointer">
@@ -1303,6 +1659,205 @@ const handleSignOut = () => {
               </div>
             </div>
           </div>
+
+          <!-- Google OAuth 2.0 Integration Card -->
+          <div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                  <span>Google OAuth 2.0 Client ID</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  Optional: Add a Google Cloud Web Client ID to enable the official Google Sign-In popup for Chrome/browser accounts.
+                </p>
+              </div>
+              <span
+                class="px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-center"
+                :class="googleClientIdInput.trim()
+                  ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                  : 'bg-slate-900 text-slate-400 border-slate-700'"
+              >
+                {{ googleClientIdInput.trim() ? 'OAuth Popup Active' : 'Direct Email Mode' }}
+              </span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input
+                v-model="googleClientIdInput"
+                type="text"
+                placeholder="1234567890-abcdef.apps.googleusercontent.com"
+                class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+              />
+              <button
+                @click="saveGoogleClientId"
+                :disabled="isSavingGoogleConfig"
+                class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              >
+                <Check class="w-4 h-4" />
+                <span>{{ isSavingGoogleConfig ? langStore.t('common.loading') : 'Save Client ID' }}</span>
+              </button>
+            </div>
+
+            <div v-if="googleConfigMessage" class="text-xs font-semibold text-emerald-400">
+              {{ googleConfigMessage }}
+            </div>
+            <div v-if="googleConfigError" class="text-xs font-semibold text-red-400">
+              {{ googleConfigError }}
+            </div>
+          </div>
+
+          <!-- Order Email Receipt Configuration Card (Supabase Edge Function / SMTP) -->
+          <div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                  <Mail class="w-4 h-4 text-emerald-400" />
+                  <span>Order Email Receipt (Supabase / SMTP)</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  Send automatic purchase receipts via your Supabase Edge Function or Direct Gmail SMTP when customers order or pay.
+                </p>
+              </div>
+              <span
+                class="px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-center"
+                :class="emailProviderMode === 'supabase'
+                  ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                  : smtpConfigured
+                    ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                    : 'bg-amber-950/60 text-amber-300 border-amber-800/60'"
+              >
+                {{ emailProviderMode === 'supabase' ? 'Supabase Edge Function' : smtpConfigured ? 'Live SMTP Active' : 'Preview / Test Mail Mode' }}
+              </span>
+            </div>
+
+            <!-- Delivery Provider Mode Selector -->
+            <div class="flex flex-wrap items-center gap-2 p-1 bg-slate-900 rounded-xl border border-slate-800 w-fit text-xs">
+              <button
+                type="button"
+                @click="emailProviderMode = 'supabase'"
+                class="px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
+                :class="emailProviderMode === 'supabase' ? 'bg-emerald-500 text-slate-950 shadow-glow' : 'text-slate-400 hover:text-white'"
+              >
+                ⚡ Supabase Edge Function
+              </button>
+              <button
+                type="button"
+                @click="emailProviderMode = 'smtp'"
+                class="px-3.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
+                :class="emailProviderMode !== 'supabase' ? 'bg-indigo-600 text-white shadow-glow' : 'text-slate-400 hover:text-white'"
+              >
+                Gmail / Direct SMTP
+              </button>
+            </div>
+
+            <!-- SUPABASE EDGE FUNCTION CONFIG -->
+            <div v-if="emailProviderMode === 'supabase'" class="space-y-4">
+              <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/50 text-xs space-y-1.5 text-slate-300">
+                <div class="font-bold text-emerald-400">Supabase Edge Function Deployment (`supabase/functions/send-receipt/index.ts`)</div>
+                <div class="font-mono text-[11px] text-slate-300 break-all">
+                  Endpoint: {{ resolvedSupabaseFunctionUrl }}
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  Run once in CLI after waking your Supabase project:
+                  <code class="text-emerald-300">supabase functions deploy send-receipt --no-verify-jwt</code> &amp;
+                  <code class="text-emerald-300">supabase secrets set RESEND_API_KEY=re_...</code> (or <code class="text-emerald-300">SMTP_USER</code> / <code class="text-emerald-300">SMTP_PASS</code>).
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label class="block text-slate-400 mb-1">Edge Function Name</label>
+                  <input v-model="supabaseMailForm.supabaseFunctionName" type="text" placeholder="send-receipt" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Custom Function URL (Optional)</label>
+                  <input v-model="supabaseMailForm.supabaseEdgeFunctionUrl" type="text" placeholder="Auto from SUPABASE_URL" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">From Email (Sender)</label>
+                  <input v-model="supabaseMailForm.supabaseFromEmail" type="email" placeholder="onboarding@resend.dev" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Service Role Key {{ supabaseHasSecret ? '(Saved)' : '(Optional)' }}</label>
+                  <input v-model="supabaseMailForm.supabaseFunctionSecret" type="password" :placeholder="supabaseHasSecret ? '•••••••• (leave blank to keep)' : 'Uses anon key if blank'" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <button type="button" @click="saveSupabaseEmailSettings" :disabled="isSavingSmtp" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                  <Check class="w-4 h-4" />
+                  <span>{{ isSavingSmtp ? langStore.t('common.loading') : 'Save & Use Supabase Mailer' }}</span>
+                </button>
+                <div class="flex flex-1 gap-2">
+                  <input v-model="testEmailTarget" type="email" placeholder="Test recipient email (e.g. gps882741@gmail.com)..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+                  <button type="button" @click="sendSmtpTestReceipt" :disabled="isTestingSmtp" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0">
+                    <Send class="w-3.5 h-3.5" />
+                    <span>{{ isTestingSmtp ? 'Sending...' : 'Test Supabase Receipt' }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- DIRECT SMTP / GMAIL CONFIG -->
+            <div v-else class="space-y-4">
+              <div v-if="!smtpConfigured" class="p-3 rounded-xl bg-amber-950/40 border border-amber-700/50 text-amber-200 text-xs leading-relaxed">
+                <strong>Note:</strong> Real Gmail delivery requires your Gmail address + a 16-character <strong>Gmail App Password</strong> (Google Account → Security → 2-Step Verification → App passwords). While unconfigured, test mails only open in a temporary Ethereal preview link and will not land in Gmail inboxes.
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label class="block text-slate-400 mb-1">SMTP Host</label>
+                  <input v-model="smtpForm.smtpHost" type="text" placeholder="smtp.gmail.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">SMTP Port</label>
+                  <input v-model.number="smtpForm.smtpPort" type="number" placeholder="465" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Sender Email (User)</label>
+                  <input v-model="smtpForm.smtpUser" type="email" placeholder="yourstore@gmail.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">App Password {{ smtpHasPass ? '(Saved)' : '' }}</label>
+                  <input v-model="smtpForm.smtpPass" type="password" :placeholder="smtpHasPass ? '•••••••• (leave blank to keep)' : '16-char Gmail App Password'" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <button type="button" @click="applyGmailPreset" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-semibold cursor-pointer">
+                  Use Gmail Preset
+                </button>
+                <button type="button" @click="saveSmtpSettings" :disabled="isSavingSmtp" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                  <Check class="w-4 h-4" />
+                  <span>{{ isSavingSmtp ? langStore.t('common.loading') : 'Save Email Config' }}</span>
+                </button>
+                <div class="flex flex-1 gap-2">
+                  <input v-model="testEmailTarget" type="email" placeholder="Test recipient email..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+                  <button type="button" @click="sendSmtpTestReceipt" :disabled="isTestingSmtp" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0">
+                    <Send class="w-3.5 h-3.5" />
+                    <span>{{ isTestingSmtp ? 'Sending...' : 'Send Test Receipt' }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="smtpConfigMessage" class="p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2" :class="smtpTestPreviewUrl ? 'bg-amber-950/30 border-amber-700/50 text-amber-200' : 'bg-emerald-950/40 border-emerald-700/50 text-emerald-300'">
+              <span class="break-all">{{ smtpConfigMessage }}</span>
+              <a
+                v-if="smtpTestPreviewUrl"
+                :href="smtpTestPreviewUrl"
+                target="_blank"
+                rel="noopener"
+                class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold inline-flex items-center gap-1.5 shrink-0"
+              >
+                <ExternalLink class="w-3.5 h-3.5" />
+                <span>Open Ethereal Preview</span>
+              </a>
+            </div>
+            <div v-if="smtpConfigError" class="text-xs font-semibold text-red-400">
+              {{ smtpConfigError }}
+            </div>
+          </div>
         </div>
       </main>
     </div>
@@ -1474,7 +2029,7 @@ const handleSignOut = () => {
             <div class="pt-3 border-t border-slate-800/80 flex items-center gap-3.5">
               <div class="relative group shrink-0">
                 <img 
-                  :src="productForm.image || 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80'" 
+                  :src="productForm.image || 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80'" 
                   alt="Preview" 
                   class="w-16 h-16 object-cover rounded-xl bg-slate-900 border border-slate-700 shadow-md"
                 />
@@ -1601,7 +2156,93 @@ const handleSignOut = () => {
           </div>
         </div>
 
-        <div class="flex justify-end gap-2 pt-2">
+        <!-- Customer Receipt Email Target & Status -->
+        <div class="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-bold text-slate-200 flex items-center gap-1.5">
+              <Mail class="w-3.5 h-3.5 text-emerald-400" />
+              <span>Customer Receipt Email</span>
+            </label>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+              :class="smtpConfigured
+                ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                : 'bg-amber-950/60 text-amber-300 border-amber-800/60'"
+            >
+              {{ smtpConfigured ? 'Live SMTP' : 'Test Preview Mode' }}
+            </span>
+          </div>
+          <input
+            v-model="selectedOrderEmail"
+            type="email"
+            placeholder="customer@gmail.com"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+          />
+
+          <div
+            v-if="orderReceiptNotice"
+            class="p-2.5 rounded-xl border text-[11px] space-y-1.5"
+            :class="orderReceiptNotice.success && orderReceiptNotice.deliveredToInbox
+              ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-300'
+              : orderReceiptNotice.success
+                ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
+                : 'bg-red-950/40 border-red-800 text-red-300'"
+          >
+            <div>{{ orderReceiptNotice.message }}</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                v-if="orderReceiptNotice.previewUrl"
+                :href="orderReceiptNotice.previewUrl"
+                target="_blank"
+                rel="noopener"
+                class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold inline-flex items-center gap-1"
+              >
+                <ExternalLink class="w-3 h-3" />
+                <span>Open Mail Preview</span>
+              </a>
+              <button
+                v-if="!smtpConfigured"
+                type="button"
+                @click="selectedOrder = null; currentTab = 'database'"
+                class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold cursor-pointer"
+              >
+                Configure Gmail SMTP
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              :href="`/api/orders/receipt/${encodeURIComponent(selectedOrder.orderNumber)}`"
+              target="_blank"
+              rel="noopener"
+              class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold border border-slate-700 inline-flex items-center gap-1.5"
+            >
+              <Printer class="w-3.5 h-3.5" />
+              <span>View Receipt</span>
+            </a>
+            <button
+              v-if="selectedOrder.paymentStatus !== 'Paid'"
+              type="button"
+              @click="confirmAndSendOrderReceipt(selectedOrder)"
+              :disabled="isResendingOrderReceipt"
+              class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <CheckCircle2 class="w-3.5 h-3.5" />
+              <span>{{ isResendingOrderReceipt ? 'Sending...' : 'Confirm & Send Receipt' }}</span>
+            </button>
+            <button
+              type="button"
+              @click="resendAdminOrderReceipt(selectedOrder, selectedOrderEmail)"
+              :disabled="isResendingOrderReceipt"
+              class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold border border-emerald-500/30 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Mail class="w-3.5 h-3.5" />
+              <span>{{ isResendingOrderReceipt ? 'Sending...' : 'Resend Receipt Email' }}</span>
+            </button>
+          </div>
           <button @click="selectedOrder = null" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold cursor-pointer">{{ langStore.t('admin.closeInvoice') }}</button>
         </div>
       </div>

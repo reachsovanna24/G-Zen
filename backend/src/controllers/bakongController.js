@@ -31,7 +31,7 @@ exports.generateKhqr = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      khqr,
+      khqr: bakongService.sanitizePublicKhqr(khqr),
     });
   } catch (error) {
     console.error('Bakong controller generate error:', error);

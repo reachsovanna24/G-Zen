@@ -3,9 +3,9 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
-import { useSettingsStore } from '../stores/settingsStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { useThemeStore } from '../stores/themeStore';
 import LanguageThemeMenu from './LanguageThemeMenu.vue';
 import { 
   ShoppingBag, 
@@ -24,16 +24,18 @@ import {
   Wrench,
   Send,
   Phone,
-  ArrowRight
+  ArrowRight,
+  Sun,
+  Moon
 } from 'lucide-vue-next';
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
 const cartStore = useCartStore();
-const settingsStore = useSettingsStore();
 const wishlistStore = useWishlistStore();
 const langStore = useLanguageStore();
+const themeStore = useThemeStore();
 
 const isMobileMenuOpen = ref(false);
 const isUserDropdownOpen = ref(false);
@@ -44,7 +46,7 @@ const navLinks = computed(() => [
   { name: langStore.t('nav.services'), path: '/services' },
 ]);
 
-// Rich navigation items for the modern mobile drawer
+// Rich navigation items for the modern mobile drawer - unified sleek theme
 const mobileNavItems = computed(() => [
   {
     name: langStore.t('nav.home'),
@@ -58,35 +60,35 @@ const mobileNavItems = computed(() => [
     desc: langStore.isKhmer ? 'ស្មាតហ្វូន ថេបប្លេត & គ្រឿងបន្លាស់' : 'Flagship Phones, iPads & MacBooks',
     path: '/shop',
     icon: ShoppingBag,
-    color: 'text-blue-400 bg-blue-500/10 border-blue-500/20'
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   },
   {
     name: langStore.t('nav.services'),
     desc: langStore.isKhmer ? 'សេវាជួសជុល ប្តូរអេក្រង់ & ថ្ម' : 'Screen, Battery & Diagnostics',
     path: '/services',
     icon: Wrench,
-    color: 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   },
   {
     name: langStore.t('nav.location'),
     desc: langStore.isKhmer ? 'បឹងកេងកង១ រាជធានីភ្នំពេញ' : 'BKK1 Flagship Store, Phnom Penh',
     path: '/location',
     icon: MapPin,
-    color: 'text-purple-400 bg-purple-500/10 border-purple-500/20'
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   },
   {
     name: langStore.t('nav.myOrders'),
     desc: langStore.isKhmer ? 'តាមដានការដឹកជញ្ជូន & វិក្កយបត្រ' : 'Track Orders & KHQR Invoices',
     path: '/my-orders',
     icon: Package,
-    color: 'text-teal-400 bg-teal-500/10 border-teal-500/20'
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   },
   {
     name: langStore.t('favorites.title'),
     desc: langStore.isKhmer ? 'ទំនិញដែលបានរក្សាទុក' : 'Saved Devices Wishlist',
     path: '/favorites',
     icon: Heart,
-    color: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
     badge: wishlistStore.count > 0 ? wishlistStore.count : null
   },
   {
@@ -130,7 +132,6 @@ const handleKeydown = (e) => {
 };
 
 onMounted(() => {
-  settingsStore.fetchSettings();
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', handleKeydown);
   }
@@ -148,30 +149,18 @@ onUnmounted(() => {
 
 <template>
   <header class="sticky top-0 z-40 w-full backdrop-blur-xl bg-slate-950/90 border-b border-slate-800/80">
-    <!-- Top Announcement Bar (Live from Admin Settings) - HIDDEN ON MOBILE VIEW -->
-    <div 
-      v-if="settingsStore.settings.announcementActive" 
-      class="hidden md:flex bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-b border-emerald-900/40 text-xs py-1.5 px-4 text-center text-emerald-300 font-medium items-center justify-center gap-2"
-    >
-      <span class="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full text-[11px] font-semibold">
-        <Sparkles class="w-3 h-3" /> Phnom Penh Store
-      </span>
-      <span>{{ settingsStore.settings.announcementText }}</span>
-    </div>
-
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-20">
         <!-- Brand Logo -->
-        <router-link to="/" class="flex items-center gap-2 sm:gap-3 group shrink-0">
-          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-glow group-hover:scale-105 transition-transform duration-300">
-            <Smartphone class="w-5 h-5 sm:w-6 sm:h-6" />
-          </div>
+        <router-link to="/" class="flex items-center gap-2 group shrink-0">
           <div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">G-ZEN</span>
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div class="flex items-center gap-2">
+              <span class="text-2xl sm:text-3xl font-black tracking-tighter bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent group-hover:from-emerald-400 group-hover:to-teal-300 transition-all duration-300 brand-logo-text">
+                G-ZEN
+              </span>
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse"></span>
             </div>
-            <div class="hidden sm:flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-emerald-400">
+            <div class="hidden sm:flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-400/90 brand-subtext">
               <span>{{ langStore.t('nav.storePhone') }}</span>
               <span class="text-slate-600">•</span>
               <span class="text-slate-400">{{ langStore.t('nav.phnomPenh') }}</span>
@@ -193,10 +182,10 @@ onUnmounted(() => {
 
           <button 
             @click="goToLocation"
-            class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900/60 transition-colors flex items-center gap-1.5 cursor-pointer"
+            class="group px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900/60 transition-colors flex items-center gap-1.5 cursor-pointer"
             :class="route.path === '/location' ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-800/40' : ''"
           >
-            <MapPin class="w-4 h-4 text-emerald-400" />
+            <MapPin class="w-4 h-4 text-emerald-400 group-hover:-translate-y-0.5 transition-transform duration-200" />
             <span>{{ langStore.t('nav.location') }}</span>
           </button>
         </nav>
@@ -206,13 +195,14 @@ onUnmounted(() => {
           <!-- Wishlist Button -->
           <router-link 
             to="/favorites"
-            class="relative p-2 sm:p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors"
+            class="group relative p-2 sm:p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-all active:scale-95"
             :title="langStore.t('favorites.title')"
           >
-            <Heart class="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
+            <Heart class="w-4 h-4 sm:w-5 sm:h-5 text-rose-400 group-hover:scale-110 transition-transform duration-200" />
             <span 
               v-if="wishlistStore.count > 0"
-              class="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-rose-500 text-white font-bold text-[10px] sm:text-xs flex items-center justify-center shadow-lg animate-pulse"
+              :key="`fav-${wishlistStore.count}`"
+              class="animate-badge-pop absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-rose-500 text-white font-bold text-[10px] sm:text-xs flex items-center justify-center shadow-lg"
             >
               {{ wishlistStore.count }}
             </span>
@@ -221,13 +211,14 @@ onUnmounted(() => {
           <!-- Cart Button -->
           <button 
             @click="cartStore.toggleCart"
-            class="relative p-2 sm:p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            class="group relative p-2 sm:p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-all active:scale-95 cursor-pointer"
             :title="langStore.t('cart.title')"
           >
-            <ShoppingBag class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+            <ShoppingBag class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-200" />
             <span 
               v-if="cartStore.cartCount > 0"
-              class="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-xs flex items-center justify-center shadow-glow"
+              :key="`cart-${cartStore.cartCount}`"
+              class="animate-badge-pop absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-xs flex items-center justify-center shadow-glow"
             >
               {{ cartStore.cartCount }}
             </span>
@@ -242,8 +233,15 @@ onUnmounted(() => {
                   @click="isUserDropdownOpen = !isUserDropdownOpen"
                   class="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-sm font-medium text-slate-200 transition-colors"
                 >
+                  <img 
+                    v-if="authStore.user?.avatar" 
+                    :src="authStore.user.avatar" 
+                    :alt="authStore.userName" 
+                    class="w-7 h-7 rounded-lg object-cover border border-slate-700 shrink-0" 
+                  />
                   <div 
-                    class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs"
+                    v-else 
+                    class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0"
                     :class="authStore.isAdmin ? 'bg-indigo-500/20 text-indigo-400' : 'bg-emerald-500/20 text-emerald-400'"
                   >
                     {{ authStore.userName.charAt(0).toUpperCase() }}
@@ -272,11 +270,19 @@ onUnmounted(() => {
                   <!-- ONLY VISIBLE TO AUTHENTICATED ADMINS -->
                   <router-link 
                     v-if="authStore.isAdmin" 
-                    to="/admin-portal" 
+                    to="/gzenadmin" 
                     class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-indigo-300 hover:bg-indigo-950/60 transition-colors"
                   >
                     <ShieldCheck class="w-4 h-4" />
                     <span>{{ langStore.t('nav.adminDashboard') }}</span>
+                  </router-link>
+
+                  <router-link 
+                    to="/profile" 
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800/80 transition-colors"
+                  >
+                    <UserIcon class="w-4 h-4 text-emerald-400" />
+                    <span>{{ langStore.t('profile.menuLabel') }}</span>
                   </router-link>
 
                   <router-link 
@@ -316,8 +322,22 @@ onUnmounted(() => {
               </template>
             </div>
 
-            <!-- Unified Dropdown: Language & Theme Switcher (Vertical Menu) -->
-            <div class="flex items-center pl-1 sm:pl-2 border-l border-slate-800/80">
+            <!-- Quick One-Click Sun/Moon Theme Toggle & Language Menu -->
+            <div class="flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-2 border-l border-slate-800/80">
+              <button
+                type="button"
+                @click="themeStore.toggleTheme"
+                class="p-2 sm:p-2.5 rounded-xl border transition-all duration-200 flex items-center justify-center cursor-pointer shadow-sm hover:scale-105 active:scale-95"
+                :class="themeStore.isLight 
+                  ? 'bg-white border-slate-300 text-amber-600 hover:bg-slate-50' 
+                  : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'"
+                :title="themeStore.isLight ? (langStore.isKhmer ? 'ប្តូរទៅស្បែកងងឹត' : 'Switch to Dark Theme') : (langStore.isKhmer ? 'ប្តូរទៅស្បែកពន្លឺ' : 'Switch to Bright Theme')"
+                :aria-label="themeStore.isLight ? 'Switch to Dark Theme' : 'Switch to Bright Theme'"
+              >
+                <Sun v-if="themeStore.isLight" class="w-4 h-4 text-amber-500 fill-amber-400" />
+                <Moon v-else class="w-4 h-4 text-emerald-400 fill-emerald-400/20" />
+              </button>
+
               <LanguageThemeMenu />
             </div>
           </div>
@@ -379,16 +399,13 @@ onUnmounted(() => {
         >
           <!-- Drawer Top Header -->
           <div class="p-4 sm:p-5 border-b border-slate-800/90 flex items-center justify-between shrink-0">
-            <router-link to="/" @click="isMobileMenuOpen = false" class="flex items-center gap-2.5 group">
-              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-glow">
-                <Smartphone class="w-5 h-5" />
-              </div>
+            <router-link to="/" @click="isMobileMenuOpen = false" class="flex items-center gap-2 group">
               <div>
                 <div class="flex items-center gap-1.5">
-                  <span class="text-lg font-black tracking-tight text-white">G-ZEN</span>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span class="text-xl font-black tracking-tighter text-white brand-logo-text">G-ZEN</span>
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse"></span>
                 </div>
-                <div class="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+                <div class="text-[9px] font-bold text-emerald-400 uppercase tracking-[0.2em] brand-subtext">
                   {{ langStore.t('nav.phnomPenh') }}
                 </div>
               </div>
@@ -537,8 +554,15 @@ onUnmounted(() => {
             <div v-if="authStore.isAuthenticated" class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-3">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
+                  <img 
+                    v-if="authStore.user?.avatar" 
+                    :src="authStore.user.avatar" 
+                    :alt="authStore.userName" 
+                    class="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0" 
+                  />
                   <div 
-                    class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-white"
+                    v-else
+                    class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-white shrink-0"
                     :class="authStore.isAdmin ? 'bg-indigo-600' : 'bg-emerald-500 text-slate-950'"
                   >
                     {{ authStore.userName.charAt(0).toUpperCase() }}
@@ -558,13 +582,22 @@ onUnmounted(() => {
 
               <div class="pt-2 border-t border-slate-800/80 flex items-center gap-2">
                 <router-link 
+                  to="/profile" 
+                  @click="isMobileMenuOpen = false"
+                  class="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <UserIcon class="w-3.5 h-3.5" />
+                  <span>{{ langStore.t('profile.menuLabel') }}</span>
+                </router-link>
+
+                <router-link 
                   v-if="authStore.isAdmin"
-                  to="/admin-portal" 
+                  to="/gzenadmin" 
                   @click="isMobileMenuOpen = false"
                   class="flex-1 py-2 px-3 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-600/30 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <ShieldCheck class="w-3.5 h-3.5" />
-                  <span>Admin Hub</span>
+                  <span>Admin</span>
                 </router-link>
 
                 <button 

@@ -20,11 +20,11 @@ const seedProducts = [
     price: 1299.00,
     originalPrice: 1399.00,
     stock: 14,
-    image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80',
+    image: 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80',
     images: [
-      'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&auto=format&fit=crop&q=80'
+      'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1695973056905-73ac6275b2f7?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1695578130342-991b58f1ecb8?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'The ultimate iPhone featuring Grade 5 Titanium design, A18 Pro Bionic chip, 48MP Fusion camera system with 5x Telephoto, and Camera Control button. Official 1-Year Apple warranty in Cambodia.',
     brand: 'Apple',
@@ -47,10 +47,10 @@ const seedProducts = [
     price: 1199.00,
     originalPrice: 1299.00,
     stock: 18,
-    image: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=800&auto=format&fit=crop&q=80',
+    image: '/products/samsung_s25_ultra.jpg',
     images: [
-      'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800&auto=format&fit=crop&q=80'
+      '/products/samsung_s25_ultra.jpg',
+      '/products/samsung_s25_ultra_2.png'
     ],
     description: 'Experience Galaxy AI 2.0 with Snapdragon 8 Elite for Galaxy, built-in S-Pen, Titanium armor frame, and 200MP quad camera setup. Includes free 45W charger at G-Zen.',
     brand: 'Samsung',
@@ -73,9 +73,9 @@ const seedProducts = [
     price: 749.00,
     originalPrice: 829.00,
     stock: 22,
-    image: 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&auto=format&fit=crop&q=80',
+    image: 'https://images.unsplash.com/photo-1695578130342-991b58f1ecb8?w=800&auto=format&fit=crop&q=80',
     images: [
-      'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1695578130342-991b58f1ecb8?w=800&auto=format&fit=crop&q=80',
       'https://images.unsplash.com/photo-1591337676887-a217a6970a8a?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'Dynamic Island comes to iPhone 15. 48MP main camera with 2x telephoto, USB-C connectivity, and color-infused glass back.',
@@ -89,6 +89,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.7,
+    warranty: '1 Year Official Apple Cambodia Warranty',
   },
   {
     id: 4,
@@ -97,10 +98,10 @@ const seedProducts = [
     price: 899.00,
     originalPrice: 999.00,
     stock: 9,
-    image: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80',
+    image: '/products/google_pixel_9_pro.jpg',
     images: [
-      'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800&auto=format&fit=crop&q=80'
+      '/products/google_pixel_9_pro.jpg',
+      '/products/google_pixel_9_pro_2.jpg'
     ],
     description: 'Engineered by Google with Gemini Nano built-in, Tensor G4 processor, Super Actua display, and pro camera system.',
     brand: 'Google',
@@ -113,6 +114,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.8,
+    warranty: '1 Year Store Warranty',
   },
   {
     id: 5,
@@ -124,7 +126,7 @@ const seedProducts = [
     image: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80',
     images: [
       'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1561154464-82e9adf32764?w=800&auto=format&fit=crop&q=80'
+      'https://images.unsplash.com/photo-1585790050230-5dd28404ccb9?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'Impossibly thin at 5.1mm. Breakthrough Ultra Retina XDR tandem OLED display and the monstrous performance of Apple M4 chip with Apple Pencil Pro support.',
     brand: 'Apple',
@@ -137,7 +139,7 @@ const seedProducts = [
     },
     isFeatured: true,
     rating: 5.0,
-    warranty: '1 Year Apple Warranty',
+    warranty: '1 Year Apple Official Warranty',
   },
   {
     id: 6,
@@ -149,7 +151,7 @@ const seedProducts = [
     image: 'https://images.unsplash.com/photo-1561154464-82e9adf32764?w=800&auto=format&fit=crop&q=80',
     images: [
       'https://images.unsplash.com/photo-1561154464-82e9adf32764?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80'
+      'https://images.unsplash.com/photo-1589739900243-4b52cd9b104e?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'Redesigned 11-inch iPad Air supercharged by the Apple M2 chip. Landscape front camera, Liquid Retina display, all-day battery life.',
     brand: 'Apple',
@@ -161,6 +163,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.8,
+    warranty: '1 Year Apple Official Warranty',
   },
   {
     id: 7,
@@ -169,10 +172,10 @@ const seedProducts = [
     price: 999.00,
     originalPrice: 1149.00,
     stock: 8,
-    image: 'https://images.unsplash.com/photo-1589739900243-4b52cd9b104e?w=800&auto=format&fit=crop&q=80',
+    image: '/products/samsung_tab_s9.jpg',
     images: [
-      'https://images.unsplash.com/photo-1589739900243-4b52cd9b104e?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80'
+      '/products/samsung_tab_s9.jpg',
+      '/products/samsung_tab_s9_2.png'
     ],
     description: 'Massive 14.6" Dynamic AMOLED 2X screen with IP68 water & dust resistance, bundled S-Pen, quad AKG speakers, and DeX desktop mode.',
     brand: 'Samsung',
@@ -184,6 +187,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.8,
+    warranty: '1 Year Samsung Authorized Warranty',
   },
   {
     id: 8,
@@ -195,7 +199,7 @@ const seedProducts = [
     image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=80',
     images: [
       'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=800&auto=format&fit=crop&q=80'
+      'https://images.unsplash.com/photo-1514826786317-59744fe2a548?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'The powerhouse laptop for creators and engineers. M3 Max chip with 14-core CPU, 30-core GPU, Liquid Retina XDR display, and up to 22 hours of battery life.',
     brand: 'Apple',
@@ -220,7 +224,7 @@ const seedProducts = [
     image: 'https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=800&auto=format&fit=crop&q=80',
     images: [
       'https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=80'
+      'https://images.unsplash.com/photo-1541807084-5c52b6b3adef?w=800&auto=format&fit=crop&q=80'
     ],
     description: 'Incredibly thin and fast. Liquid Retina display, MagSafe 3 charging, dual external monitor support with lid closed, and silent fanless operation.',
     brand: 'Apple',
@@ -233,6 +237,7 @@ const seedProducts = [
     },
     isFeatured: true,
     rating: 4.9,
+    warranty: '1 Year Apple Authorized Warranty',
   },
   {
     id: 10,
@@ -257,6 +262,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.8,
+    warranty: '2 Years International ASUS Warranty',
   },
   {
     id: 11,
@@ -280,6 +286,7 @@ const seedProducts = [
     },
     isFeatured: true,
     rating: 4.9,
+    warranty: '1 Year Apple Official Warranty',
   },
   {
     id: 12,
@@ -288,10 +295,10 @@ const seedProducts = [
     price: 499.00,
     originalPrice: 549.00,
     stock: 12,
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80',
+    image: '/products/samsung_watch_ultra.jpg',
     images: [
-      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=800&auto=format&fit=crop&q=80'
+      '/products/samsung_watch_ultra.jpg',
+      '/products/samsung_watch_ultra_2.jpg'
     ],
     description: 'Rugged titanium cushion frame, sapphire crystal, dual-frequency GPS, multi-sport tracking, and 100-hour battery life.',
     brand: 'Samsung',
@@ -303,6 +310,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.7,
+    warranty: '1 Year Samsung Authorized Warranty',
   },
   {
     id: 13,
@@ -311,10 +319,10 @@ const seedProducts = [
     price: 65.00,
     originalPrice: 79.00,
     stock: 40,
-    image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop&q=80',
+    image: '/products/anker_prime_100w.png',
     images: [
-      'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800&auto=format&fit=crop&q=80'
+      '/products/anker_prime_100w.png',
+      '/products/anker_prime_100w_2.png'
     ],
     description: 'Fast charge 3 devices simultaneously with 2 USB-C and 1 USB-A ports. Powered by GaNPrime technology with ActiveShield 2.0 safety.',
     brand: 'Anker',
@@ -326,6 +334,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.9,
+    warranty: '18 Months Anker Warranty',
   },
   {
     id: 14,
@@ -334,10 +343,10 @@ const seedProducts = [
     price: 59.00,
     originalPrice: 69.00,
     stock: 28,
-    image: 'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=800&auto=format&fit=crop&q=80',
+    image: '/products/baseus_blade.jpg',
     images: [
-      'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800&auto=format&fit=crop&q=80'
+      '/products/baseus_blade.jpg',
+      '/products/baseus_blade_2.jpg'
     ],
     description: 'Only 18mm thin! Charges laptops and phones at up to 100W fast charging. Digital real-time power display screen.',
     brand: 'Baseus',
@@ -348,6 +357,7 @@ const seedProducts = [
     },
     isFeatured: false,
     rating: 4.8,
+    warranty: '1 Year Replacement Warranty',
   }
 ];
 

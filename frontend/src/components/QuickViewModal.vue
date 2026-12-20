@@ -37,15 +37,16 @@ const viewFullDetails = () => {
 </script>
 
 <template>
-  <div v-if="productStore.quickViewProduct" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-    <!-- Backdrop -->
-    <div 
-      class="absolute inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity"
-      @click="productStore.closeQuickView"
-    ></div>
+  <Transition name="modal-pop" :duration="250">
+    <div v-if="productStore.quickViewProduct" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      <!-- Backdrop -->
+      <div 
+        class="modal-backdrop-surface absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+        @click="productStore.closeQuickView"
+      ></div>
 
-    <!-- Modal Card -->
-    <div class="relative w-full max-w-3xl glass-panel rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl z-10 animate-in fade-in zoom-in-95 duration-200">
+      <!-- Modal Card -->
+      <div class="modal-card-surface relative w-full max-w-3xl glass-panel rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl z-10">
       <!-- Close Button -->
       <button 
         @click="productStore.closeQuickView"
@@ -155,5 +156,6 @@ const viewFullDetails = () => {
         </div>
       </div>
     </div>
-  </div>
+    </div>
+  </Transition>
 </template>

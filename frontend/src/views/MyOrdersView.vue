@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
 import api from '../services/api';
-import { Package, Truck, Clock, CheckCircle2, AlertCircle, ShoppingBag, ArrowRight, QrCode } from 'lucide-vue-next';
+import { Package, Truck, Clock, CheckCircle2, AlertCircle, ShoppingBag, ArrowRight, QrCode, Printer, Mail } from 'lucide-vue-next';
 import KHQRModal from '../components/KHQRModal.vue';
 
 const authStore = useAuthStore();
@@ -135,9 +135,24 @@ onMounted(() => {
         </div>
 
         <div class="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-400 gap-2.5 sm:gap-3">
-          <div>
+          <div class="flex flex-wrap items-center gap-1.5">
             <span>{{ langStore.t('orders.shippingTo') }} </span>
-            <strong class="text-white">{{ order.shippingAddress.district }}</strong> 
+            <strong class="text-white">{{ order.shippingAddress.district }}</strong>
+            <span
+              v-if="order.shippingAddress?.deliveryMethod"
+              :class="[
+                'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold',
+                order.shippingAddress.deliveryMethod === 'VET Express' ? 'badge-vet'
+                  : order.shippingAddress.deliveryMethod === 'J&T Express' ? 'badge-jt'
+                  : order.shippingAddress.deliveryMethod === 'Store Pickup' ? 'badge-pickup'
+                  : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              ]"
+            >
+              {{ order.shippingAddress.deliveryMethod }}
+            </span>
+            <span v-if="order.shippingAddress?.courierBranch" class="text-amber-400 text-xs font-semibold">
+              • {{ order.shippingAddress.courierBranch }}
+            </span>
             <span class="text-slate-400"> ({{ order.shippingAddress.addressNote }})</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -158,6 +173,15 @@ onMounted(() => {
             <span v-else class="text-slate-400">({{ order.paymentStatus }})</span>
 
             <span class="hidden sm:inline">•</span>
+            <a
+              :href="`/api/orders/receipt/${encodeURIComponent(order.orderNumber)}`"
+              target="_blank"
+              rel="noopener"
+              class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold text-[10px] border border-slate-700 inline-flex items-center gap-1 transition-all"
+            >
+              <Printer class="w-3 h-3" />
+              <span>{{ langStore.t('orderSuccess.viewPrintReceipt') }}</span>
+            </a>
             <span class="text-sm font-extrabold text-emerald-400 w-full sm:w-auto mt-1 sm:mt-0">{{ langStore.t('common.total') }}: ${{ order.totalAmount.toLocaleString() }}</span>
           </div>
         </div>

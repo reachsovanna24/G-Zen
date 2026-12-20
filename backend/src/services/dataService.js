@@ -1,5 +1,5 @@
 const { supabase } = require('../config/supabase');
-const { User, Product, Order, RepairBooking } = require('../models');
+const { User, Product, Order, RepairBooking, Setting } = require('../models');
 const { seedProducts, seedUsers } = require('../seed/seedData');
 const bcrypt = require('bcryptjs');
 
@@ -268,6 +268,164 @@ const userService = {
       }
     } catch (e) {}
     return true;
+  },
+
+  async updateProfile(id, updates = {}) {
+    const numId = parseInt(id, 10);
+    const cleanPayload = {};
+    if (updates.name !== undefined) cleanPayload.name = String(updates.name).trim();
+    if (updates.phone !== undefined) cleanPayload.phone = updates.phone ? String(updates.phone).trim() : null;
+    if (updates.address !== undefined) cleanPayload.address = updates.address ? String(updates.address).trim() : null;
+    if (updates.password !== undefined && updates.password) {
+      cleanPayload.password = updates.password.startsWith('$2a$') || updates.password.startsWith('$2b$')
+        ? updates.password
+        : await bcrypt.hash(updates.password, 10);
+    }
+
+    let updatedUser = null;
+
+    if (Object.keys(cleanPayload).length > 0) {
+      // 1. Update in Supabase
+      try {
+        const { data, error } = await supabase.from('users').eq('id', numId).update({
+          ...cleanPayload,
+          updated_at: new Date().toISOString(),
+        });
+        if (!error && data && data.length > 0) {
+          updatedUser = formatUser(data[0]);
+        }
+      } catch (e) {
+        console.warn('[dataService] Supabase updateProfile fallback:', e.message);
+      }
+
+      // 2. Update in SQLite
+      try {
+        if (User && typeof User.findByPk === 'function') {
+          const u = await User.findByPk(numId);
+          if (u) {
+            if (cleanPayload.name !== undefined) u.name = cleanPayload.name;
+            if (cleanPayload.phone !== undefined) u.phone = cleanPayload.phone;
+            if (cleanPayload.address !== undefined) u.address = cleanPayload.address;
+            if (cleanPayload.password !== undefined) u.password = cleanPayload.password;
+            await u.save();
+            if (!updatedUser) updatedUser = formatUser(u);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!updatedUser) {
+      updatedUser = await this.findById(numId);
+    }
+    return updatedUser;
+  },
+
+  async getProfileMeta(userId) {
+    if (!userId) return {};
+    const key = `profile_meta_${userId}`;
+    const raw = await settingService.getSetting(key);
+    if (!raw) return {};
+    if (typeof raw === 'object') return raw;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  },
+
+  async updateProfileMeta(userId, patch = {}, preloadedExisting = null) {
+    if (!userId) return {};
+    const key = `profile_meta_${userId}`;
+    const existing = preloadedExisting && typeof preloadedExisting === 'object'
+      ? preloadedExisting
+      : await this.getProfileMeta(userId);
+    const merged = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+    await settingService.setSetting(key, merged);
+    return merged;
+  },
+
+  sanitizeUser(user, meta = {}) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role || 'customer',
+      phone: user.phone || null,
+      address: user.address || null,
+      avatar: meta.avatar || null,
+      provider: meta.provider || 'email',
+      googleConnected: Boolean(meta.googleConnected || meta.provider === 'google'),
+      googleEmail: meta.googleEmail || (meta.provider === 'google' ? user.email : null),
+      defaultDistrict: meta.defaultDistrict || 'Toul Kork',
+      preferredPayment: meta.preferredPayment || 'KHQR',
+      telegramHandle: meta.telegramHandle || '',
+      emailNotifications: meta.emailNotifications !== undefined ? Boolean(meta.emailNotifications) : true,
+      telegramNotifications: meta.telegramNotifications !== undefined ? Boolean(meta.telegramNotifications) : true,
+      hasCustomPassword: meta.provider === 'google' ? Boolean(meta.hasCustomPassword) : true,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+  }
+};
+
+// ==============================================================================
+// Settings Service (Store Config + Per-User Extended Profile Metadata)
+// ==============================================================================
+
+const settingService = {
+  async getSetting(key) {
+    if (!key) return null;
+
+    // 1. Try Supabase
+    try {
+      const { data, error } = await supabase.from('settings').eq('key', key).select('*').limit(1);
+      if (!error && data && data.length > 0) {
+        try { return JSON.parse(data[0].value); } catch { return data[0].value; }
+      }
+    } catch (e) {}
+
+    // 2. Try SQLite
+    try {
+      if (Setting && typeof Setting.findByPk === 'function') {
+        const rec = await Setting.findByPk(key);
+        if (rec) {
+          try { return JSON.parse(rec.value); } catch { return rec.value; }
+        }
+      }
+    } catch (e) {}
+
+    return null;
+  },
+
+  async setSetting(key, val) {
+    if (!key) return false;
+    const stringValue = typeof val === 'object' ? JSON.stringify(val) : String(val);
+
+    // 1. Save cleanly in Supabase (check if exists first so unique key never 409s)
+    try {
+      const { data: existing } = await supabase.from('settings').eq('key', key).select('id').limit(1);
+      if (existing && existing.length > 0) {
+        await supabase.from('settings').eq('key', key).update({
+          value: stringValue,
+          updated_at: new Date().toISOString(),
+        });
+      } else {
+        await supabase.from('settings').insert({
+          key,
+          value: stringValue,
+        });
+      }
+    } catch (e) {}
+
+    // 2. Save cleanly in SQLite
+    try {
+      if (Setting && typeof Setting.upsert === 'function') {
+        await Setting.upsert({ key, value: stringValue });
+      }
+    } catch (e) {}
+
+    return true;
   }
 };
 
@@ -420,25 +578,53 @@ const orderService = {
     const payload = {};
     if (updates.status) payload.status = updates.status;
     if (updates.paymentStatus) payload.payment_status = updates.paymentStatus;
+    if (updates.shippingAddress !== undefined) payload.shipping_address = updates.shippingAddress;
     if (updates.notes !== undefined) payload.notes = updates.notes;
     if (updates.settlementData) payload.settlement_data = updates.settlementData;
+    if (updates.transactionRef !== undefined) payload.transaction_ref = updates.transactionRef;
+    if (updates.khqrMd5 !== undefined) payload.khqr_md5 = updates.khqrMd5;
+    if (updates.khqrString !== undefined) payload.khqr_string = updates.khqrString;
+    if (updates.khqrImage !== undefined) payload.khqr_image = updates.khqrImage;
+    if (updates.khqrDeeplink !== undefined) payload.khqr_deeplink = updates.khqrDeeplink;
 
-    try {
-      if (!isNaN(identifier)) {
-        await supabase.from('orders').eq('id', parseInt(identifier, 10)).update(payload);
-      } else {
-        await supabase.from('orders').eq('order_number', identifier).update(payload);
-      }
-    } catch (e) {}
+    if (Object.keys(payload).length > 0) {
+      try {
+        if (!isNaN(identifier)) {
+          await supabase.from('orders').eq('id', parseInt(identifier, 10)).update({
+            ...payload,
+            updated_at: new Date().toISOString(),
+          });
+        } else {
+          await supabase.from('orders').eq('order_number', identifier).update({
+            ...payload,
+            updated_at: new Date().toISOString(),
+          });
+        }
+      } catch (e) {}
+    }
 
     try {
       const o = await this.findOrder(identifier);
-      if (o && Order && typeof Order.findByPk === 'function') {
-        const local = await Order.findByPk(o.id);
+      if (o && Order && typeof Order.findOne === 'function') {
+        const local = await Order.findOne({
+          where: {
+            [require('sequelize').Op.or]: [
+              { orderNumber: o.orderNumber },
+              { id: o.id }
+            ]
+          }
+        });
         if (local) {
           if (updates.status) local.status = updates.status;
           if (updates.paymentStatus) local.paymentStatus = updates.paymentStatus;
+          if (updates.shippingAddress !== undefined) local.shippingAddress = updates.shippingAddress;
           if (updates.notes !== undefined) local.notes = updates.notes;
+          if (updates.settlementData !== undefined) local.settlementData = updates.settlementData;
+          if (updates.transactionRef !== undefined) local.transactionRef = updates.transactionRef;
+          if (updates.khqrMd5 !== undefined) local.khqrMd5 = updates.khqrMd5;
+          if (updates.khqrString !== undefined) local.khqrString = updates.khqrString;
+          if (updates.khqrImage !== undefined) local.khqrImage = updates.khqrImage;
+          if (updates.khqrDeeplink !== undefined) local.khqrDeeplink = updates.khqrDeeplink;
           await local.save();
         }
       }
@@ -763,6 +949,7 @@ const productService = {
 
 module.exports = {
   userService,
+  settingService,
   orderService,
   repairService,
   productService,
@@ -771,3 +958,4 @@ module.exports = {
   formatOrder,
   formatRepair,
 };
+

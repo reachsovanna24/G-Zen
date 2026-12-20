@@ -54,16 +54,19 @@ const isPolling = ref(false);
 const isPaid = ref(false);
 const isExpired = ref(false);
 const isRegenerating = ref(false);
-const copied = ref(false);
+const qrLoadError = ref(false);
 const copiedMd5 = ref(false);
 const pollCount = ref(0);
 const settlementInfo = ref(null);
 const verificationMessage = ref(langStore.isKhmer ? 'កំពុងរង់ចាំការផ្ទេរប្រាក់នៅលើប្រព័ន្ធបាគង NBC...' : 'Waiting for payment transfer on NBC ledger...');
 
-// Dynamic QR state (allows seamless 3-minute regeneration without reload)
+// Dynamic QR state (allows seamless 3-minute regeneration and clean isolation per order)
+const activeOrderRefId = ref(null);
 const activeQrImage = ref(null);
+const activeQrString = ref(null);
 const activeMd5 = ref(null);
 const activeDeeplink = ref(null);
+const activeQrGeneratedAt = ref(0);
 
 let countdownTimer = null;
 let pollTimer = null;
@@ -120,30 +123,31 @@ const resolvedOrderId = computed(() => {
 });
 
 const resolvedMd5 = computed(() => {
-  return activeMd5.value || props.order?.khqrMd5 || props.khqrData?.md5 || '';
+  return activeMd5.value || props.khqrData?.md5 || props.order?.khqrMd5 || '';
 });
 
-const resolvedAccountId = computed(() => {
-  return props.khqrData?.accountId || props.order?.khqrAccountId || 'udom_vathna@bkrt';
+const resolvedQrString = computed(() => {
+  return activeQrString.value || props.khqrData?.qrString || props.order?.khqrString || '';
 });
 
 const resolvedQrImage = computed(() => {
   if (activeQrImage.value) return activeQrImage.value;
-  if (props.order?.khqrImage) return props.order.khqrImage;
   if (props.khqrData?.qrImage) return props.khqrData.qrImage;
-  // Resilient fallback dynamic QR code
-  const accountId = resolvedAccountId.value;
-  const accSubtag = `00${accountId.length < 10 ? '0' + accountId.length : accountId.length}${accountId}`;
-  const tag29 = `29${accSubtag.length < 10 ? '0' + accSubtag.length : accSubtag.length}${accSubtag}`;
-  const qrData = `000201010212${tag29}5204599953038405404${resolvedAmount.value.toFixed(2)}5802KH5917G-Zen Phone Store6010Phnom Penh62160112${resolvedOrderNumber.value}6304`;
-  return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(qrData)}`;
+  if (props.order?.khqrImage) return props.order.khqrImage;
+  return '';
 });
 
 const resolvedDeeplink = computed(() => {
   if (activeDeeplink.value) return activeDeeplink.value;
-  if (props.order?.khqrDeeplink) return props.order.khqrDeeplink;
-  if (props.khqrData?.deeplink) return props.khqrData.deeplink;
-  return `bakong://qr?data=${resolvedOrderNumber.value}`;
+  if (props.khqrData?.bakongScheme) return props.khqrData.bakongScheme;
+  if (resolvedQrString.value) {
+    return `bakong://qr?data=${encodeURIComponent(resolvedQrString.value)}`;
+  }
+  const candidate = props.order?.khqrDeeplink || props.khqrData?.deeplink || '';
+  if (candidate && !candidate.includes('bakong.page.link')) {
+    return candidate;
+  }
+  return '';
 });
 
 const khrAmount = computed(() => {
@@ -168,10 +172,8 @@ const formatTime = (secs) => {
   return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
 };
 
-const copyAccount = () => {
-  navigator.clipboard.writeText(resolvedAccountId.value);
-  copied.value = true;
-  setTimeout(() => (copied.value = false), 2000);
+const handleQrImageError = () => {
+  qrLoadError.value = true;
 };
 
 const copyHash = () => {
@@ -184,9 +186,9 @@ const copyHash = () => {
 
 // AUTO-VERIFICATION ENGINE (Polls every 2 seconds for instant auto-confirmation)
 const checkPaymentStatus = async () => {
-  if (isPaid.value || isExpired.value || !props.isOpen) return;
+  if (isPaid.value || isExpired.value || isRegenerating.value || !props.isOpen) return;
   const targetId = resolvedOrderId.value || resolvedMd5.value;
-  if (!targetId) return;
+  if (!targetId || !resolvedMd5.value) return;
 
   try {
     isPolling.value = true;
@@ -280,53 +282,103 @@ const stopCountdown = () => {
   }
 };
 
-// Regenerate a fresh 3-minute KHQR code
+// Regenerate / ensure a fresh 3-minute KHQR code from backend
 const regenerateFreshKhqr = async () => {
+  if (isRegenerating.value) return;
   const targetId = resolvedOrderId.value;
-  if (!targetId || isRegenerating.value) return;
 
   isRegenerating.value = true;
+  qrLoadError.value = false;
   try {
-    const res = await api.get(`/orders/khqr/${targetId}?refresh=true`);
-    if (res.success && res.khqr) {
-      activeQrImage.value = res.khqr.qrImage;
-      activeMd5.value = res.khqr.md5;
-      activeDeeplink.value = res.khqr.deeplink;
+    let res = null;
+    if (targetId) {
+      res = await api.get(`/orders/khqr/${targetId}?refresh=true`);
+    } else if (resolvedAmount.value > 0) {
+      res = await api.post('/bakong/generate', {
+        amount: resolvedAmount.value,
+        currency: 'USD',
+        billNumber: resolvedOrderNumber.value,
+      });
+    }
+
+    if (res && res.success && res.khqr) {
+      activeOrderRefId.value = targetId || null;
+      activeQrImage.value = res.khqr.qrImage || null;
+      activeQrString.value = res.khqr.qrString || null;
+      activeMd5.value = res.khqr.md5 || null;
+      activeDeeplink.value = res.khqr.bakongScheme || (res.khqr.deeplink && !res.khqr.deeplink.includes('bakong.page.link') ? res.khqr.deeplink : null);
+      activeQrGeneratedAt.value = Date.now();
 
       // Reset state for new 3-minute cycle
       isExpired.value = false;
       isPaid.value = false;
       pollCount.value = 0;
-      verificationMessage.value = 'Fresh 3-minute KHQR generated. Waiting for transfer...';
-      
+      verificationMessage.value = langStore.isKhmer
+        ? 'បានបង្កើតកូដ KHQR រយៈពេល ៣ នាទីថ្មី — កំពុងរង់ចាំការផ្ទេរ...'
+        : 'Fresh 3-minute KHQR generated. Waiting for transfer...';
+
+      isRegenerating.value = false;
       startCountdown();
       startPolling();
     }
   } catch (err) {
     console.error('Failed to regenerate KHQR:', err);
-    // Restart fallback timer
-    startCountdown();
-    startPolling();
+    isRegenerating.value = false;
+    if (resolvedMd5.value) {
+      startCountdown();
+      startPolling();
+    }
   } finally {
     isRegenerating.value = false;
   }
 };
 
-// Watchers
-watch(() => props.isOpen, (newVal) => {
-  if (newVal) {
-    isPaid.value = false;
-    isExpired.value = false;
-    pollCount.value = 0;
-    settlementInfo.value = null;
-    verificationMessage.value = langStore.isKhmer ? 'កំពុងរង់ចាំការផ្ទេរប្រាក់នៅលើប្រព័ន្ធបាគង NBC...' : 'Waiting for payment transfer on NBC ledger...';
+// Check whether existing QR needs an automatic refresh when opening modal
+const initializeModalSession = async () => {
+  const currentId = resolvedOrderId.value || null;
+  if (currentId !== activeOrderRefId.value) {
+    activeOrderRefId.value = currentId;
+    activeQrImage.value = null;
+    activeQrString.value = null;
+    activeMd5.value = null;
+    activeDeeplink.value = null;
+    activeQrGeneratedAt.value = 0;
+    qrLoadError.value = false;
+  }
+
+  isPaid.value = false;
+  isExpired.value = false;
+  pollCount.value = 0;
+  settlementInfo.value = null;
+  verificationMessage.value = langStore.isKhmer ? 'កំពុងរង់ចាំការផ្ទេរប្រាក់នៅលើប្រព័ន្ធបាគង NBC...' : 'Waiting for payment transfer on NBC ledger...';
+
+  const hasFreshCheckoutQr = Boolean(props.khqrData?.qrImage && props.khqrData?.md5 && (!props.khqrData?.expiresAt || Date.now() < props.khqrData.expiresAt));
+  const orderUpdatedTime = props.order?.updatedAt || props.order?.createdAt;
+  const orderAgeMs = orderUpdatedTime ? (Date.now() - new Date(orderUpdatedTime).getTime()) : Infinity;
+  const hasRecentOrderQr = Boolean(props.order?.khqrImage && props.order?.khqrMd5 && orderAgeMs < 120000);
+  const hasFreshActiveQr = Boolean(activeQrImage.value && activeMd5.value && (Date.now() - activeQrGeneratedAt.value < 120000));
+
+  if (hasFreshCheckoutQr || hasRecentOrderQr || hasFreshActiveQr) {
     startCountdown();
     startPolling();
   } else {
-    stopCountdown();
-    stopPolling();
+    await regenerateFreshKhqr();
   }
-}, { immediate: true });
+};
+
+// Watchers
+watch(
+  () => [props.isOpen, resolvedOrderId.value],
+  ([newVal]) => {
+    if (newVal) {
+      initializeModalSession();
+    } else {
+      stopCountdown();
+      stopPolling();
+    }
+  },
+  { immediate: true }
+);
 
 onUnmounted(() => {
   stopCountdown();
@@ -346,7 +398,7 @@ onUnmounted(() => {
     <div class="relative w-full max-w-sm bg-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl z-10 text-slate-900 animate-in fade-in zoom-in-95 border border-slate-200 max-h-[94vh] flex flex-col">
       
       <!-- KHQR Official Red Header -->
-      <div class="bg-[#D91B24] p-3 sm:p-3.5 text-white text-center relative select-none shadow-md shrink-0">
+      <div class="bg-[#D91B24] keep-white p-3 sm:p-3.5 text-white text-center relative select-none shadow-md shrink-0">
         <button 
           @click="emit('close')" 
           class="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
@@ -376,22 +428,10 @@ onUnmounted(() => {
       <!-- Merchant Info & Payment Body -->
       <div class="p-4 sm:p-5 text-center space-y-3 sm:space-y-3.5 overflow-y-auto">
         
-        <!-- Store Name & Bakong Account ID -->
+        <!-- Merchant Store Name (Bakong ID kept private server-side) -->
         <div>
           <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">{{ langStore.t('khqr.merchantShowroom') }}</div>
           <div class="text-sm font-black text-slate-900 tracking-tight">{{ langStore.t('khqr.showroomTitle') }}</div>
-          
-          <div class="flex items-center justify-center gap-1.5 mt-0.5">
-            <span class="text-[11px] text-slate-600 font-mono">{{ langStore.t('khqr.bakongIdLabel') }} <strong>{{ resolvedAccountId }}</strong></span>
-            <button 
-              @click="copyAccount" 
-              class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors"
-              title="Copy Bakong ID"
-            >
-              <Check v-if="copied" class="w-3 h-3 text-emerald-600" />
-              <Copy v-else class="w-3 h-3" />
-            </button>
-          </div>
         </div>
 
         <!-- Amount Due (Dual USD & KHR) -->
@@ -405,26 +445,38 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Dynamic High-Contrast Bakong QR Code with 3-Min Expiry & Confirmation Overlay -->
-        <div class="relative mx-auto w-44 h-44 sm:w-52 sm:h-52 p-2 bg-white rounded-2xl border-2 border-slate-300 shadow-inner flex items-center justify-center overflow-hidden">
+        <!-- Clean, Unobstructed High-Contrast KHQR Code -->
+        <div class="relative mx-auto w-48 h-48 sm:w-52 sm:h-52 p-2.5 bg-white rounded-2xl border-2 border-slate-200 shadow-inner flex items-center justify-center overflow-hidden">
+          <div v-if="isRegenerating || (!resolvedQrImage && !qrLoadError)" class="flex flex-col items-center justify-center gap-2 text-slate-500">
+            <RefreshCw class="w-7 h-7 animate-spin text-[#D91B24]" />
+            <span class="text-[11px] font-semibold">{{ langStore.isKhmer ? 'កំពុងបង្កើតកូដ QR...' : 'Generating KHQR...' }}</span>
+          </div>
+
+          <div v-else-if="qrLoadError" class="flex flex-col items-center justify-center gap-2 p-3 text-center">
+            <AlertTriangle class="w-8 h-8 text-amber-500" />
+            <span class="text-[11px] font-semibold text-slate-700">{{ langStore.isKhmer ? 'មិនអាចផ្ទុកកូដ QR បានទេ' : 'Could not load QR image' }}</span>
+            <button
+              type="button"
+              @click="regenerateFreshKhqr"
+              class="px-3 py-1.5 rounded-lg bg-[#D91B24] keep-white text-white text-[11px] font-bold cursor-pointer"
+            >
+              {{ langStore.t('khqr.refresh3Min') }}
+            </button>
+          </div>
+
           <img 
+            v-else
             :src="resolvedQrImage" 
-            alt="Bakong KHQR Code"
+            alt="KHQR Payment QR Code"
+            @error="handleQrImageError"
             class="w-full h-full object-contain"
             :class="{ 'blur-sm opacity-20': isExpired }"
           />
 
-          <!-- Official KHQR Center Badge -->
-          <div v-if="!isPaid && !isExpired" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div class="w-10 h-10 rounded-lg bg-[#D91B24] border-2 border-white shadow-md flex items-center justify-center text-white font-black text-[10px] tracking-wider">
-              KHQR
-            </div>
-          </div>
-
           <!-- 3-Minute Expired Overlay -->
           <div 
             v-if="isExpired && !isPaid" 
-            class="absolute inset-0 bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-center text-white p-4 animate-in fade-in"
+            class="absolute inset-0 bg-slate-900/90 backdrop-blur-sm keep-white flex flex-col items-center justify-center text-white p-4 animate-in fade-in"
           >
             <AlertTriangle class="w-10 h-10 text-amber-400 mb-1.5" />
             <div class="text-xs font-black uppercase tracking-wider text-amber-300">{{ langStore.t('khqr.qrExpired') }}</div>
@@ -434,7 +486,7 @@ onUnmounted(() => {
             <button 
               @click="regenerateFreshKhqr"
               :disabled="isRegenerating"
-              class="mt-3 px-3 py-1.5 rounded-xl bg-[#D91B24] hover:bg-red-700 text-white font-bold text-[11px] shadow-lg flex items-center gap-1.5 transition-all cursor-pointer"
+              class="mt-3 px-3 py-1.5 rounded-xl bg-[#D91B24] hover:bg-red-700 keep-white text-white font-bold text-[11px] shadow-lg flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isRegenerating }" />
               <span>{{ langStore.t('khqr.refresh3Min') }}</span>
@@ -444,7 +496,7 @@ onUnmounted(() => {
           <!-- Instant Auto-Confirm Success Overlay -->
           <div 
             v-if="isPaid" 
-            class="absolute inset-0 bg-emerald-600/95 backdrop-blur-sm flex flex-col items-center justify-center text-white p-4 animate-in fade-in zoom-in-95"
+            class="absolute inset-0 bg-emerald-600/95 backdrop-blur-sm keep-white flex flex-col items-center justify-center text-white p-4 animate-in fade-in zoom-in-95"
           >
             <div class="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center mb-2 animate-bounce">
               <CheckCircle2 class="w-10 h-10 text-white" />
@@ -531,9 +583,10 @@ onUnmounted(() => {
         <div class="space-y-2 pt-1">
           <!-- Mobile 1-Tap Open in Bakong App Button -->
           <a 
+            v-if="resolvedDeeplink"
             :href="resolvedDeeplink"
-            target="_blank"
-            class="w-full py-2.5 px-4 rounded-xl bg-[#D91B24] hover:bg-red-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+            :target="resolvedDeeplink.startsWith('http') ? '_blank' : undefined"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#D91B24] hover:bg-red-700 keep-white text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <Smartphone class="w-4 h-4" />
             <span>{{ langStore.t('khqr.openBakongMobile') }}</span>
@@ -544,8 +597,8 @@ onUnmounted(() => {
           <button 
             type="button"
             @click="checkPaymentStatus"
-            :disabled="isPolling || isPaid || isExpired"
-            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+            :disabled="isPolling || isPaid || isExpired || isRegenerating"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-300 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': isPolling }" />
             <CheckCircle2 v-if="isPaid" class="w-4 h-4 text-emerald-400" />

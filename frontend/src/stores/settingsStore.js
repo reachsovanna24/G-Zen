@@ -4,8 +4,8 @@ import api from '../services/api';
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref({
-    announcementActive: true,
-    announcementText: '⚡ Express 1-hour delivery across Toul Kork, BKK1, & Daun Penh | Scan & Pay via KHQR / ABA Bank',
+    announcementActive: false,
+    announcementText: '',
     announcementType: 'emerald',
     storeName: 'G-Zen Phone Store',
     storePhone: '+855 23 999 888 / 012 345 678',

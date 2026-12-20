@@ -7,7 +7,14 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js"
   },
-  "keywords": ["ecommerce", "vue3", "express", "sqlite", "cambodia", "phnompenh"],
+  "keywords": [
+    "ecommerce",
+    "vue3",
+    "express",
+    "sqlite",
+    "cambodia",
+    "phnompenh"
+  ],
   "author": "G-Zen Tech",
   "license": "MIT",
   "dependencies": {
@@ -16,6 +23,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.6",
     "sequelize": "^6.37.3",
     "sqlite3": "^5.1.7"
   },
