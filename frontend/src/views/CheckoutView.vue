@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cartStore';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError } from '../utils/imageFallback';
 import api from '../services/api';
 import KHQRModal from '../components/KHQRModal.vue';
 import GoogleAuthModal from '../components/GoogleAuthModal.vue';
@@ -992,7 +993,7 @@ const processOrder = async () => {
               :key="item.id"
               class="flex items-center gap-3 text-xs"
             >
-              <img :src="item.image" :alt="item.name" class="w-12 h-12 rounded-lg object-cover bg-slate-900 border border-slate-800 shrink-0" />
+              <img :src="item.image || FALLBACK_PRODUCT_IMAGE" :alt="item.name" @error="handleImageError" class="w-12 h-12 rounded-lg object-cover bg-slate-900 border border-slate-800 shrink-0" />
               <div class="flex-1 min-w-0">
                 <div class="font-semibold text-white truncate">{{ item.name }}</div>
                 <div class="text-slate-400">{{ langStore.t('common.quantity') }}: {{ item.quantity }} × ${{ item.price.toLocaleString() }}</div>

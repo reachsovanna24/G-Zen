@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useProductStore } from '../stores/productStore';
 import { useCartStore } from '../stores/cartStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError } from '../utils/imageFallback';
 import { X, ShoppingBag, ShieldCheck, CheckCircle2, Star, Truck, Plus, Minus, ExternalLink } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -59,8 +60,9 @@ const viewFullDetails = () => {
         <!-- Image Gallery Side -->
         <div class="p-4 sm:p-6 bg-slate-950 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-800">
           <img 
-            :src="productStore.quickViewProduct.image" 
+            :src="productStore.quickViewProduct.image || FALLBACK_PRODUCT_IMAGE" 
             :alt="productStore.quickViewProduct.name" 
+            @error="handleImageError"
             class="max-h-52 sm:max-h-72 object-contain rounded-2xl"
           />
           <div class="mt-3 sm:mt-4 flex items-center gap-2 text-xs text-emerald-400 font-semibold bg-emerald-950/40 border border-emerald-800/40 px-3 py-1 rounded-full">

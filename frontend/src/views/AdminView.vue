@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { useProductStore } from '../stores/productStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError } from '../utils/imageFallback';
 import LanguageThemeMenu from '../components/LanguageThemeMenu.vue';
 import api from '../services/api';
 import { 
@@ -1374,7 +1375,7 @@ const handleSignOut = () => {
                 <tr v-for="product in filteredProducts" :key="product.id" class="hover:bg-slate-900/50">
                   <td class="p-3.5">
                     <div class="flex items-center gap-3">
-                      <img :src="product.image" :alt="product.name" class="w-12 h-12 object-cover rounded-xl bg-slate-900 shrink-0 border border-slate-800" />
+                      <img :src="product.image || FALLBACK_PRODUCT_IMAGE" :alt="product.name" @error="handleImageError" class="w-12 h-12 object-cover rounded-xl bg-slate-900 shrink-0 border border-slate-800" />
                       <div>
                         <div class="font-bold text-white text-sm line-clamp-1">{{ product.name }}</div>
                         <div class="text-[11px] text-slate-400">{{ product.brand }} • {{ product.warranty }}</div>
@@ -2291,8 +2292,9 @@ const handleSignOut = () => {
             <div class="pt-3 border-t border-slate-800/80 flex items-center gap-3.5">
               <div class="relative group shrink-0">
                 <img 
-                  :src="productForm.image || 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80'" 
+                  :src="productForm.image || FALLBACK_PRODUCT_IMAGE" 
                   alt="Preview" 
+                  @error="handleImageError"
                   class="w-16 h-16 object-cover rounded-xl bg-slate-900 border border-slate-700 shadow-md"
                 />
               </div>

@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError } from '../utils/imageFallback';
 import api from '../services/api';
 import { Package, Truck, Clock, CheckCircle2, AlertCircle, ShoppingBag, ArrowRight, QrCode, Printer, Mail } from 'lucide-vue-next';
 import KHQRModal from '../components/KHQRModal.vue';
@@ -153,7 +154,7 @@ onUnmounted(() => {
             :key="idx"
             class="flex items-center gap-3 text-xs"
           >
-            <img :src="item.image" :alt="item.name" class="w-10 h-10 object-cover rounded-lg bg-slate-900 shrink-0" />
+            <img :src="item.image || FALLBACK_PRODUCT_IMAGE" :alt="item.name" @error="handleImageError" class="w-10 h-10 object-cover rounded-lg bg-slate-900 shrink-0" />
             <div class="flex-1 min-w-0">
               <div class="font-semibold text-white truncate">{{ item.name }}</div>
               <div class="text-slate-400 text-[11px] sm:text-xs">{{ langStore.t('common.quantity') }}: {{ item.quantity }} × ${{ item.price.toLocaleString() }}</div>

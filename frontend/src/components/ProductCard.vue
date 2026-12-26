@@ -5,6 +5,7 @@ import { useCartStore } from '../stores/cartStore';
 import { useProductStore } from '../stores/productStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError as handleImgError } from '../utils/imageFallback';
 import { ShoppingBag, Eye, Star, ShieldCheck, Heart, Check, Zap } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -24,11 +25,6 @@ const goToProduct = () => {
   if (props.product?.id) {
     router.push(`/product/${props.product.id}`);
   }
-};
-
-const handleImgError = (e) => {
-  e.target.onerror = null;
-  e.target.src = 'https://images.unsplash.com/photo-1710023038502-ba80a70a9f53?w=800&auto=format&fit=crop&q=80';
 };
 
 const discountPercent = computed(() => {
@@ -95,7 +91,7 @@ const toggleFav = () => {
     <!-- Image Container with Quick View & Cart Actions on Hover -->
     <div class="relative pt-[75%] bg-slate-950 overflow-hidden">
       <img 
-        :src="product.image" 
+        :src="product.image || FALLBACK_PRODUCT_IMAGE" 
         :alt="product.name"
         @error="handleImgError"
         class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"

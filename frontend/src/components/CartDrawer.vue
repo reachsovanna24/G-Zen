@@ -2,6 +2,7 @@
 import { useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cartStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { FALLBACK_PRODUCT_IMAGE, handleImageError } from '../utils/imageFallback';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MapPin, ShieldCheck } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -72,8 +73,9 @@ const getCategoryLabel = (category) => {
             class="flex gap-4 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 group"
           >
             <img 
-              :src="item.image" 
+              :src="item.image || FALLBACK_PRODUCT_IMAGE" 
               :alt="item.name" 
+              @error="handleImageError"
               class="w-20 h-20 object-cover rounded-lg bg-slate-800 shrink-0 border border-slate-800"
             />
             <div class="flex-1 min-w-0">

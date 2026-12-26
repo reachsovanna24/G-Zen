@@ -42,6 +42,21 @@ router.post('/', verifyToken, requireAdmin, (req, res) => {
       .slice(0, 30);
 
     const uniqueFilename = `prod_${Date.now()}_${cleanName}.${ext}`;
+
+    // On Vercel serverless, /tmp is ephemeral across invocations/deployments;
+    // return a persistent data URI so uploaded product images never 404.
+    if (isVercel) {
+      const mimeType = ext === 'svg' ? 'svg+xml' : ext === 'jpg' ? 'jpeg' : ext;
+      const url = `data:image/${mimeType};base64,${data}`;
+      return res.status(200).json({
+        success: true,
+        url,
+        filename: uniqueFilename,
+        size: buffer.length,
+        message: 'Product image uploaded and stored successfully.'
+      });
+    }
+
     const filePath = path.join(uploadsDir, uniqueFilename);
     fs.writeFileSync(filePath, buffer);
 
