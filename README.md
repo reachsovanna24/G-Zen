@@ -32,6 +32,7 @@ A modern, production-ready full-stack e-commerce and repair booking web applicat
 | **Store Administrator** | `/login` (Staff portal toggle) | `admin@gzenphone.kh` / `admin123` | Full Storefront + Complete Admin Operations Center (`/admin`) |
 | **Registered Customer** | `/login` | `customer@example.com` / `customer123` | Storefront, Catalog, Cart, Checkout, Order Tracking |
 | **New Customer** | `/register` or inline at `/checkout` | Create account at checkout | Full customer checkout with automatic warranty registration |
+| **Google Sign-In** | `/login`, `/register`, `/checkout`, `/profile` | Any Google account | Official Google Identity Services button & OAuth 2.0 popup (set `GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID` or configure in Admin Settings) |
 
 ---
 

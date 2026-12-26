@@ -26,7 +26,8 @@ import {
   Phone,
   ArrowRight,
   Sun,
-  Moon
+  Moon,
+  Search
 } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -81,6 +82,13 @@ const mobileNavItems = computed(() => [
     desc: langStore.isKhmer ? 'តាមដានការដឹកជញ្ជូន & វិក្កយបត្រ' : 'Track Orders & KHQR Invoices',
     path: '/my-orders',
     icon: Package,
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+  },
+  {
+    name: langStore.isKhmer ? 'តាមដាន Order' : 'Track Order',
+    desc: langStore.isKhmer ? 'វាយលេខ Order ដើម្បីមើលស្ថានភាពផ្ទាល់' : 'Live Status by Order Number',
+    path: '/track',
+    icon: Search,
     color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   },
   {
@@ -169,12 +177,12 @@ onUnmounted(() => {
         </router-link>
 
         <!-- Desktop Navigation Links -->
-        <nav class="hidden md:flex items-center space-x-1 lg:space-x-2">
+        <nav class="hidden md:flex items-center space-x-0.5 lg:space-x-1">
           <router-link 
             v-for="link in navLinks" 
             :key="link.path"
             :to="link.path"
-            class="px-3.5 py-2 rounded-lg text-sm font-medium transition-colors"
+            class="px-2.5 lg:px-3 py-2 rounded-lg text-[13px] lg:text-sm font-medium whitespace-nowrap transition-colors"
             :class="route.path === link.path ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-800/40' : 'text-slate-300 hover:text-white hover:bg-slate-900/60'"
           >
             {{ link.name }}
@@ -182,12 +190,20 @@ onUnmounted(() => {
 
           <button 
             @click="goToLocation"
-            class="group px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900/60 transition-colors flex items-center gap-1.5 cursor-pointer"
+            class="group px-2.5 lg:px-3 py-2 rounded-lg text-[13px] lg:text-sm font-medium whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-900/60 transition-colors flex items-center gap-1.5 cursor-pointer"
             :class="route.path === '/location' ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-800/40' : ''"
           >
-            <MapPin class="w-4 h-4 text-emerald-400 group-hover:-translate-y-0.5 transition-transform duration-200" />
+            <MapPin class="w-4 h-4 text-emerald-400 shrink-0 group-hover:-translate-y-0.5 transition-transform duration-200" />
             <span>{{ langStore.t('nav.location') }}</span>
           </button>
+
+          <router-link
+            to="/track"
+            class="px-2.5 lg:px-3 py-2 rounded-lg text-[13px] lg:text-sm font-medium whitespace-nowrap transition-colors"
+            :class="route.path === '/track' ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-800/40' : 'text-slate-300 hover:text-white hover:bg-slate-900/60'"
+          >
+            {{ langStore.isKhmer ? 'តាមដាន Order' : 'Track Order' }}
+          </router-link>
         </nav>
 
         <!-- Right Action Center -->

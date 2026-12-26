@@ -38,6 +38,9 @@ const verifyGoogleTokens = async ({ accessToken, credential, expectedClientId })
     if (!info || !info.email) {
       throw new Error('Google account did not return an email address.');
     }
+    if (info.email_verified === false || info.email_verified === 'false') {
+      throw new Error('Google account email is not verified.');
+    }
     return {
       verified: true,
       email: info.email,
@@ -57,6 +60,9 @@ const verifyGoogleTokens = async ({ accessToken, credential, expectedClientId })
     const info = await resp.json();
     if (!info || !info.email) {
       throw new Error('Google ID token is missing email claims.');
+    }
+    if (info.email_verified === false || info.email_verified === 'false') {
+      throw new Error('Google account email is not verified.');
     }
     if (expectedClientId && info.aud && info.aud !== expectedClientId) {
       throw new Error('Google OAuth client ID mismatch.');

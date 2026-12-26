@@ -40,7 +40,8 @@ import {
   FolderOpen,
   Mail,
   Printer,
-  Send
+  Send,
+  Tag
 } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -236,13 +237,18 @@ const fetchAdminData = async () => {
   error.value = '';
 
   try {
-    const [ordersRes, repairsRes, usersRes, settingsRes] = await Promise.all([
+    const [ordersRes, repairsRes, usersRes, settingsRes, promosRes] = await Promise.all([
       api.get('/orders/admin/all'),
       api.get('/repairs/admin/all'),
       api.get('/auth/admin/users'),
       api.get('/settings').catch(() => null),
+      api.get('/promos').catch(() => null),
       productStore.fetchProducts(),
     ]);
+
+    if (promosRes?.success && Array.isArray(promosRes.promos)) {
+      promoCodes.value = promosRes.promos;
+    }
 
     if (ordersRes.success) orders.value = ordersRes.orders;
     if (repairsRes.success) repairs.value = repairsRes.bookings;
@@ -262,6 +268,10 @@ const fetchAdminData = async () => {
       smtpForm.value.smtpFromName = settingsRes.settings.smtpFromName || 'G-Zen Phone Store';
       smtpHasPass.value = Boolean(settingsRes.settings.smtpHasPass);
       smtpConfigured.value = Boolean(settingsRes.settings.smtpConfigured);
+      telegramForm.value.telegramChatId = settingsRes.settings.telegramChatId || '';
+      telegramForm.value.telegramOrderNotifyEnabled = settingsRes.settings.telegramOrderNotifyEnabled !== false;
+      telegramHasToken.value = Boolean(settingsRes.settings.telegramHasToken);
+      telegramConfigured.value = Boolean(settingsRes.settings.telegramConfigured);
     }
   } catch (err) {
     console.error('Fetch admin error:', err);
@@ -724,6 +734,118 @@ const applyGmailPreset = () => {
   smtpForm.value.smtpPort = 465;
 };
 
+// Telegram Order Confirmation Bot Configuration
+const telegramForm = ref({
+  telegramBotToken: '',
+  telegramChatId: '',
+  telegramOrderNotifyEnabled: true,
+});
+const telegramHasToken = ref(false);
+const telegramConfigured = ref(false);
+const isSavingTelegram = ref(false);
+const isTestingTelegram = ref(false);
+const telegramConfigMessage = ref('');
+const telegramConfigError = ref('');
+
+const saveTelegramSettings = async () => {
+  telegramConfigMessage.value = '';
+  telegramConfigError.value = '';
+  isSavingTelegram.value = true;
+  try {
+    const payload = {
+      telegramChatId: telegramForm.value.telegramChatId.trim(),
+      telegramOrderNotifyEnabled: Boolean(telegramForm.value.telegramOrderNotifyEnabled),
+    };
+    if (telegramForm.value.telegramBotToken.trim()) {
+      payload.telegramBotToken = telegramForm.value.telegramBotToken.trim();
+    }
+    const res = await api.put('/settings', payload);
+    if (res.success) {
+      if (payload.telegramBotToken) {
+        telegramHasToken.value = true;
+        telegramForm.value.telegramBotToken = '';
+      }
+      telegramConfigured.value = Boolean((telegramHasToken.value || payload.telegramBotToken) && payload.telegramChatId);
+      telegramConfigMessage.value = 'Telegram Bot configuration saved!';
+    }
+  } catch (err) {
+    telegramConfigError.value = err.message || 'Failed to save Telegram settings.';
+  } finally {
+    isSavingTelegram.value = false;
+  }
+};
+
+const sendTelegramTestMessage = async () => {
+  telegramConfigMessage.value = '';
+  telegramConfigError.value = '';
+  isTestingTelegram.value = true;
+  try {
+    const res = await api.post('/settings/test-telegram', {
+      botToken: telegramForm.value.telegramBotToken.trim() || undefined,
+      chatId: telegramForm.value.telegramChatId.trim() || undefined,
+    });
+    if (res.success) {
+      telegramConfigMessage.value = res.message || 'Test order confirmation sent to Telegram!';
+    }
+  } catch (err) {
+    telegramConfigError.value = err.message || 'Failed to send Telegram test message.';
+  } finally {
+    isTestingTelegram.value = false;
+  }
+};
+
+// Promo Codes Management
+const promoCodes = ref([]);
+const newPromo = ref({
+  code: '',
+  type: 'percent',
+  value: 10,
+  minSpend: 0,
+});
+const isCreatingPromo = ref(false);
+const promoMessage = ref('');
+const promoError = ref('');
+
+const createPromoCode = async () => {
+  promoMessage.value = '';
+  promoError.value = '';
+  if (!newPromo.value.code.trim()) {
+    promoError.value = 'Please enter a promo code.';
+    return;
+  }
+  isCreatingPromo.value = true;
+  try {
+    const res = await api.post('/promos', newPromo.value);
+    if (res.success && res.promo) {
+      promoCodes.value.unshift(res.promo);
+      newPromo.value = { code: '', type: 'percent', value: 10, minSpend: 0 };
+      promoMessage.value = res.message || 'Promo code created!';
+    }
+  } catch (err) {
+    promoError.value = err.message || 'Failed to create promo code.';
+  } finally {
+    isCreatingPromo.value = false;
+  }
+};
+
+const togglePromoCode = async (promo) => {
+  try {
+    const res = await api.put(`/promos/${promo.id}/toggle`);
+    if (res.success && res.promo) {
+      promo.active = res.promo.active;
+    }
+  } catch {}
+};
+
+const deletePromoCode = async (id) => {
+  try {
+    const res = await api.delete(`/promos/${id}`);
+    if (res.success) {
+      promoCodes.value = promoCodes.value.filter((p) => p.id !== id);
+    }
+  } catch {}
+};
+
 const saveSupabaseEmailSettings = async () => {
   isSavingSmtp.value = true;
   smtpConfigMessage.value = '';
@@ -932,8 +1054,8 @@ const handleSignOut = () => {
     <!-- DEDICATED ADMIN BACK-OFFICE LAYOUT -->
     <div v-else class="flex-1 flex flex-col md:flex-row min-h-screen">
       <!-- SIDEBAR -->
-      <aside class="w-full md:w-64 bg-slate-900/90 border-r border-slate-800 flex flex-col justify-between shrink-0 p-4 space-y-6">
-        <div class="space-y-6">
+      <aside class="w-full md:w-64 md:sticky md:top-0 md:h-screen md:overflow-visible bg-slate-900/90 border-r border-slate-800 flex flex-col justify-between shrink-0 p-4 space-y-4">
+        <div class="space-y-4">
           <!-- Back Office Header -->
           <div class="flex items-center gap-3 px-2 pt-2">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-800 flex items-center justify-center text-white shadow-md">
@@ -965,7 +1087,7 @@ const handleSignOut = () => {
               :class="currentTab === 'overview' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'"
             >
               <TrendingUp class="w-4 h-4" />
-              <span>{{ langStore.isKhmer ? '១. ទិដ្ឋភាពទូទៅ & ស្ថិតិ' : '1. Overview & Metrics' }}</span>
+              <span>{{ langStore.isKhmer ? 'ទិដ្ឋភាពទូទៅ & ស្ថិតិ' : (langStore.isChinese ? '概览与统计' : 'Overview & Metrics') }}</span>
             </button>
 
             <button 
@@ -975,7 +1097,7 @@ const handleSignOut = () => {
             >
               <div class="flex items-center gap-3">
                 <Package class="w-4 h-4" />
-                <span>{{ langStore.isKhmer ? '២. កាតាឡុកទំនិញ' : '2. Product Catalog' }}</span>
+                <span>{{ langStore.isKhmer ? 'កាតាឡុកទំនិញ' : (langStore.isChinese ? '商品目录' : 'Product Catalog') }}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 {{ productStore.products.length }}
@@ -989,7 +1111,7 @@ const handleSignOut = () => {
             >
               <div class="flex items-center gap-3">
                 <ShoppingCart class="w-4 h-4" />
-                <span>{{ langStore.isKhmer ? '៣. ការបញ្ជូនទំនិញ' : '3. Order Dispatch' }}</span>
+                <span>{{ langStore.isKhmer ? 'ការបញ្ជូនទំនិញ' : (langStore.isChinese ? '订单配送' : 'Order Dispatch') }}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 {{ orders.length }}
@@ -1003,7 +1125,7 @@ const handleSignOut = () => {
             >
               <div class="flex items-center gap-3">
                 <Wrench class="w-4 h-4" />
-                <span>{{ langStore.isKhmer ? '៤. រោងជាងជួសជុល' : '4. Repair Workshop' }}</span>
+                <span>{{ langStore.isKhmer ? 'រោងជាងជួសជុល' : (langStore.isChinese ? '维修中心' : 'Repair Workshop') }}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 {{ repairs.length }}
@@ -1017,7 +1139,7 @@ const handleSignOut = () => {
             >
               <div class="flex items-center gap-3">
                 <Users class="w-4 h-4" />
-                <span>{{ langStore.isKhmer ? '៥. គណនីអតិថិជន' : '5. Customer Accounts' }}</span>
+                <span>{{ langStore.isKhmer ? 'គណនីអតិថិជន' : (langStore.isChinese ? '客户账号' : 'Customer Accounts') }}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 {{ users.length }}
@@ -1030,17 +1152,31 @@ const handleSignOut = () => {
               :class="currentTab === 'database' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'"
             >
               <Database class="w-4 h-4" />
-              <span>{{ langStore.isKhmer ? '៦. ការតភ្ជាប់ & ទិន្នន័យ' : '6. Data & Exports' }}</span>
+              <span>{{ langStore.isKhmer ? 'ការតភ្ជាប់ & ទិន្នន័យ' : (langStore.isChinese ? '数据与设置' : 'Data & Exports') }}</span>
+            </button>
+
+            <button 
+              @click="currentTab = 'discounts'"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all cursor-pointer"
+              :class="currentTab === 'discounts' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'"
+            >
+              <div class="flex items-center gap-3">
+                <Tag class="w-4 h-4" />
+                <span>{{ langStore.isKhmer ? 'កូដបញ្ចុះតម្លៃ' : (langStore.isChinese ? '优惠折扣码' : 'Discount Codes') }}</span>
+              </div>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                {{ promoCodes.length }}
+              </span>
             </button>
           </nav>
         </div>
 
         <!-- Sidebar Footer Actions -->
-        <div class="pt-4 border-t border-slate-800 space-y-2 text-xs font-semibold">
+        <div class="pt-3 border-t border-slate-800 space-y-2 text-xs font-semibold">
           <!-- Preferences Dropdown (Language & Theme) in Admin Sidebar -->
-          <div class="p-2 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between">
-            <span class="text-[11px] text-slate-400 font-semibold">{{ langStore.isKhmer ? 'ភាសា & ស្បែកផ្ទៃ' : 'Language & Theme' }}</span>
-            <LanguageThemeMenu />
+          <div class="p-2 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 font-semibold whitespace-nowrap">{{ langStore.isKhmer ? 'ភាសា' : (langStore.isChinese ? '语言' : 'Prefs') }}</span>
+            <LanguageThemeMenu :drop-up="true" />
           </div>
 
           <router-link 
@@ -1077,6 +1213,7 @@ const handleSignOut = () => {
               {{ currentTab === 'repairs' ? langStore.t('admin.titleRepairs') : '' }}
               {{ currentTab === 'users' ? langStore.t('admin.titleUsers') : '' }}
               {{ currentTab === 'database' ? langStore.t('admin.titleDatabase') : '' }}
+              {{ currentTab === 'discounts' ? (langStore.isKhmer ? 'ការគ្រប់គ្រងកូដបញ្ចុះតម្លៃ' : (langStore.isChinese ? '优惠折扣码管理' : 'Discount & Promo Codes')) : '' }}
             </h1>
             <p class="text-xs text-slate-400 mt-1">{{ langStore.t('admin.storeSubtitle') }}</p>
           </div>
@@ -1856,6 +1993,131 @@ const handleSignOut = () => {
             </div>
             <div v-if="smtpConfigError" class="text-xs font-semibold text-red-400">
               {{ smtpConfigError }}
+            </div>
+          </div>
+
+          <!-- Telegram Order Confirmation Bot Card -->
+          <div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                  <Send class="w-4 h-4 text-sky-400" />
+                  <span>Telegram Order Confirmation Bot</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  Receive instant Telegram notifications whenever a customer places an order or confirms KHQR payment.
+                </p>
+              </div>
+              <span
+                class="px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-center"
+                :class="telegramConfigured
+                  ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                  : 'bg-amber-950/60 text-amber-300 border-amber-800/60'"
+              >
+                {{ telegramConfigured ? 'Telegram Bot Active' : 'Not Configured' }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Bot Token (from @BotFather) {{ telegramHasToken ? '(Saved)' : '' }}</label>
+                <input
+                  v-model="telegramForm.telegramBotToken"
+                  type="password"
+                  :placeholder="telegramHasToken ? '•••••••• (leave blank to keep)' : '123456789:ABCdefGHIjklMNO...'"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono"
+                />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Chat ID / Group ID</label>
+                <input
+                  v-model="telegramForm.telegramChatId"
+                  type="text"
+                  placeholder="e.g. 123456789 or -1001234567890"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono"
+                />
+              </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input v-model="telegramForm.telegramOrderNotifyEnabled" type="checkbox" class="rounded border-slate-700 bg-slate-900 text-emerald-500" />
+              <span>Enable automatic Telegram order confirmation alerts</span>
+            </label>
+
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button type="button" @click="saveTelegramSettings" :disabled="isSavingTelegram" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                <Check class="w-4 h-4" />
+                <span>{{ isSavingTelegram ? langStore.t('common.loading') : 'Save Telegram Config' }}</span>
+              </button>
+              <button type="button" @click="sendTelegramTestMessage" :disabled="isTestingTelegram" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                <Send class="w-3.5 h-3.5" />
+                <span>{{ isTestingTelegram ? 'Sending...' : 'Send Test Telegram' }}</span>
+              </button>
+            </div>
+
+            <div v-if="telegramConfigMessage" class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/50 text-emerald-300 text-xs font-semibold">
+              {{ telegramConfigMessage }}
+            </div>
+            <div v-if="telegramConfigError" class="text-xs font-semibold text-red-400">
+              {{ telegramConfigError }}
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 7: DISCOUNT & PROMO CODES -->
+        <div v-else-if="currentTab === 'discounts'" class="space-y-6">
+          <div class="p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                  <Tag class="w-4 h-4 text-emerald-400" />
+                  <span>{{ langStore.isKhmer ? 'បង្កើត និងគ្រប់គ្រងកូដបញ្ចុះតម្លៃ' : (langStore.isChinese ? '优惠折扣码管理' : 'Discount / Promo Codes') }}</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  {{ langStore.isKhmer ? 'បង្កើតកូដបញ្ចុះតម្លៃសម្រាប់អតិថិជនប្រើនៅទំព័រ Checkout។' : 'Create coupon codes customers can apply at Checkout.' }}
+                </p>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-900 border border-slate-700 text-emerald-400 self-start sm:self-center">
+                {{ promoCodes.length }} Codes
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
+              <input v-model="newPromo.code" type="text" placeholder="Code (e.g. GZEN10)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono uppercase" />
+              <select v-model="newPromo.type" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="percent">Percent (%)</option>
+                <option value="fixed">Fixed ($)</option>
+              </select>
+              <input v-model.number="newPromo.value" type="number" min="1" placeholder="Value" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input v-model.number="newPromo.minSpend" type="number" min="0" placeholder="Min Spend ($)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <button type="button" @click="createPromoCode" :disabled="isCreatingPromo" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50">
+                {{ isCreatingPromo ? 'Adding...' : '+ Add Promo' }}
+              </button>
+            </div>
+
+            <div v-if="promoMessage" class="text-xs font-semibold text-emerald-400">{{ promoMessage }}</div>
+            <div v-if="promoError" class="text-xs font-semibold text-red-400">{{ promoError }}</div>
+
+            <div v-if="promoCodes.length" class="space-y-2 pt-1">
+              <div v-for="p in promoCodes" :key="p.id" class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+                <div class="flex items-center gap-3">
+                  <span class="font-mono font-bold text-emerald-400">{{ p.code }}</span>
+                  <span class="text-slate-300">{{ p.type === 'percent' ? `${p.value}% OFF` : `$${p.value} OFF` }}</span>
+                  <span v-if="p.minSpend" class="text-slate-500">Min: ${{ p.minSpend }}</span>
+                  <span class="text-slate-500">Used: {{ p.usageCount || 0 }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" @click="togglePromoCode(p)" class="px-2.5 py-1 rounded-lg font-bold border cursor-pointer" :class="p.active ? 'bg-emerald-950 text-emerald-400 border-emerald-800' : 'bg-slate-800 text-slate-400 border-slate-700'">
+                    {{ p.active ? 'Active' : 'Disabled' }}
+                  </button>
+                  <button type="button" @click="deletePromoCode(p.id)" class="px-2.5 py-1 rounded-lg bg-red-950/60 text-red-300 border border-red-800/60 font-bold cursor-pointer">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-else class="p-6 rounded-xl bg-slate-900/50 border border-slate-800 text-center text-xs text-slate-500">
+              No discount codes created yet. Add one above!
             </div>
           </div>
         </div>

@@ -9,6 +9,10 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  dropUp: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const langStore = useLanguageStore();
@@ -79,7 +83,7 @@ const selectTheme = (theme) => {
         </svg>
 
         <!-- Cambodia Flag SVG -->
-        <svg v-else class="w-4 h-3 rounded-[2px] shadow-sm shrink-0 overflow-hidden" viewBox="0 0 60 40" aria-hidden="true">
+        <svg v-else-if="langStore.isKhmer" class="w-4 h-3 rounded-[2px] shadow-sm shrink-0 overflow-hidden" viewBox="0 0 60 40" aria-hidden="true">
           <clipPath id="menu-kh-flag-clip">
             <rect width="60" height="40" rx="2" />
           </clipPath>
@@ -101,8 +105,18 @@ const selectTheme = (theme) => {
           </g>
         </svg>
 
+        <!-- China Flag SVG -->
+        <svg v-else class="w-4 h-3 rounded-[2px] shadow-sm shrink-0 overflow-hidden" viewBox="0 0 60 40" aria-hidden="true">
+          <rect width="60" height="40" fill="#DE2910" />
+          <polygon points="12,5 13.8,10.5 19.6,10.5 14.9,13.9 16.7,19.4 12,16 7.3,19.4 9.1,13.9 4.4,10.5 10.2,10.5" fill="#FFDE00" />
+          <circle cx="23" cy="6" r="1.4" fill="#FFDE00" />
+          <circle cx="26" cy="10" r="1.4" fill="#FFDE00" />
+          <circle cx="26" cy="15" r="1.4" fill="#FFDE00" />
+          <circle cx="23" cy="19" r="1.4" fill="#FFDE00" />
+        </svg>
+
         <span class="text-xs font-semibold" :class="props.compactOnMobile ? 'hidden sm:inline' : 'inline'">
-          {{ langStore.isEnglish ? 'English' : 'ភាសាខ្មែរ' }}
+          {{ langStore.isEnglish ? 'English' : (langStore.isKhmer ? 'ភាសាខ្មែរ' : '中文') }}
         </span>
       </div>
 
@@ -114,7 +128,9 @@ const selectTheme = (theme) => {
         <Sun v-if="themeStore.isLight" class="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
         <Moon v-else class="w-3.5 h-3.5 text-emerald-400 fill-emerald-400/20" />
         <span class="text-xs font-semibold" :class="props.compactOnMobile ? 'hidden sm:inline' : 'inline'">
-          {{ themeStore.isLight ? (langStore.isKhmer ? 'ស្បែកពន្លឺ' : 'Light') : (langStore.isKhmer ? 'ស្បែកងងឹត' : 'Dark') }}
+          {{ themeStore.isLight
+            ? (langStore.isKhmer ? 'ស្បែកពន្លឺ' : (langStore.isChinese ? '浅色' : 'Light'))
+            : (langStore.isKhmer ? 'ស្បែកងងឹត' : (langStore.isChinese ? '深色' : 'Dark')) }}
         </span>
       </div>
 
@@ -128,14 +144,17 @@ const selectTheme = (theme) => {
     <!-- Up and Down Dropdown Menu Card -->
     <div
       v-if="isOpen"
-      class="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-24px)] rounded-2xl glass-panel p-2 shadow-2xl z-50 border space-y-2 animate-in fade-in slide-in-from-top-2"
-      :class="themeStore.isLight ? 'bg-white border-slate-200' : 'border-slate-800'"
+      class="absolute right-0 w-56 max-w-[calc(100vw-24px)] rounded-2xl glass-panel p-2 shadow-2xl z-50 border space-y-2 animate-in fade-in"
+      :class="[
+        props.dropUp ? 'bottom-full mb-2 slide-in-from-bottom-2' : 'top-full mt-2 slide-in-from-top-2',
+        themeStore.isLight ? 'bg-white border-slate-200' : 'border-slate-800'
+      ]"
       role="menu"
     >
       <!-- Section 1: Language Choices -->
       <div>
         <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          {{ langStore.isKhmer ? 'ជ្រើសរើសភាសា' : 'Choose Language' }}
+          {{ langStore.isKhmer ? 'ជ្រើសរើសភាសា' : (langStore.isChinese ? '选择语言' : 'Choose Language') }}
         </div>
         
         <div class="space-y-1 mt-1">
@@ -191,6 +210,29 @@ const selectTheme = (theme) => {
             </div>
             <Check v-if="langStore.isKhmer" class="w-4 h-4 text-emerald-400 stroke-[2.5]" />
           </button>
+
+          <!-- Chinese Option -->
+          <button
+            type="button"
+            @click="selectLanguage('zh')"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            :class="langStore.isChinese 
+              ? 'bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30' 
+              : (themeStore.isLight ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white')"
+          >
+            <div class="flex items-center gap-2.5">
+              <svg class="w-4 h-3 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 40">
+                <rect width="60" height="40" fill="#DE2910" />
+                <polygon points="12,5 13.8,10.5 19.6,10.5 14.9,13.9 16.7,19.4 12,16 7.3,19.4 9.1,13.9 4.4,10.5 10.2,10.5" fill="#FFDE00" />
+                <circle cx="23" cy="6" r="1.4" fill="#FFDE00" />
+                <circle cx="26" cy="10" r="1.4" fill="#FFDE00" />
+                <circle cx="26" cy="15" r="1.4" fill="#FFDE00" />
+                <circle cx="23" cy="19" r="1.4" fill="#FFDE00" />
+              </svg>
+              <span>中文 (Chinese)</span>
+            </div>
+            <Check v-if="langStore.isChinese" class="w-4 h-4 text-emerald-400 stroke-[2.5]" />
+          </button>
         </div>
       </div>
 
@@ -200,7 +242,7 @@ const selectTheme = (theme) => {
       <!-- Section 2: Theme Choices -->
       <div>
         <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          {{ langStore.isKhmer ? 'ជ្រើសរើសស្បែកផ្ទៃ' : 'Choose Theme' }}
+          {{ langStore.isKhmer ? 'ជ្រើសរើសស្បែកផ្ទៃ' : (langStore.isChinese ? '选择主题' : 'Choose Theme') }}
         </div>
 
         <div class="space-y-1 mt-1">
@@ -215,7 +257,7 @@ const selectTheme = (theme) => {
           >
             <div class="flex items-center gap-2.5">
               <Moon class="w-4 h-4" :class="themeStore.isDark ? 'text-emerald-400 fill-emerald-400/20' : 'text-slate-400'" />
-              <span>{{ langStore.isKhmer ? 'ស្បែកងងឹត' : 'Dark Theme' }}</span>
+              <span>{{ langStore.isKhmer ? 'ស្បែកងងឹត' : (langStore.isChinese ? '深色主题' : 'Dark Theme') }}</span>
             </div>
             <Check v-if="themeStore.isDark" class="w-4 h-4 text-emerald-400 stroke-[2.5]" />
           </button>
@@ -231,7 +273,7 @@ const selectTheme = (theme) => {
           >
             <div class="flex items-center gap-2.5">
               <Sun class="w-4 h-4 text-amber-500 fill-amber-400" />
-              <span>{{ langStore.isKhmer ? 'ស្បែកពន្លឺ' : 'Bright Theme' }}</span>
+              <span>{{ langStore.isKhmer ? 'ស្បែកពន្លឺ' : (langStore.isChinese ? '浅色主题' : 'Bright Theme') }}</span>
             </div>
             <Check v-if="themeStore.isLight" class="w-4 h-4 text-emerald-600 stroke-[2.5]" />
           </button>

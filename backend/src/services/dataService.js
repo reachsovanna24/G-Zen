@@ -820,6 +820,22 @@ const productService = {
       );
     }
 
+    // Merge real customer ratings from product_ratings_map
+    try {
+      const ratingsMap = await settingService.getSetting('product_ratings_map');
+      const map = ratingsMap && typeof ratingsMap === 'object' ? ratingsMap : {};
+      list = list.map((p) => {
+        const entry = map[String(p.id)];
+        return {
+          ...p,
+          rating: entry ? Number(entry.rating || 0) : 0,
+          reviewCount: entry ? Number(entry.reviewCount || 0) : 0,
+        };
+      });
+    } catch {
+      list = list.map((p) => ({ ...p, rating: 0, reviewCount: 0 }));
+    }
+
     if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
     else if (sort === 'price-desc') list.sort((a, b) => b.price - a.price);
     else if (sort === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -830,28 +846,45 @@ const productService = {
   async getProductById(id) {
     if (!id) return null;
     const numId = parseInt(id, 10);
+    let product = null;
 
     // 1. Try Supabase
     try {
       const { data, error } = await supabase.from('products').eq('id', numId).select('*').limit(1);
       if (!error && data && data.length > 0) {
-        return formatProduct(data[0]);
+        product = formatProduct(data[0]);
       }
     } catch (e) {}
 
     // 2. Try SQLite
-    try {
-      if (Product && typeof Product.findByPk === 'function') {
-        const p = await Product.findByPk(numId);
-        if (p) return formatProduct(p);
-      }
-    } catch (e) {}
+    if (!product) {
+      try {
+        if (Product && typeof Product.findByPk === 'function') {
+          const p = await Product.findByPk(numId);
+          if (p) product = formatProduct(p);
+        }
+      } catch (e) {}
+    }
 
     // 3. Fallback to seedProducts
-    const found = seedProducts.find(p => String(p.id) === String(id));
-    if (found) return formatProduct(found);
+    if (!product) {
+      const found = seedProducts.find(p => String(p.id) === String(id));
+      if (found) product = formatProduct(found);
+    }
 
-    return null;
+    if (!product) return null;
+
+    try {
+      const ratingsMap = await settingService.getSetting('product_ratings_map');
+      const entry = ratingsMap && typeof ratingsMap === 'object' ? ratingsMap[String(product.id)] : null;
+      product.rating = entry ? Number(entry.rating || 0) : 0;
+      product.reviewCount = entry ? Number(entry.reviewCount || 0) : 0;
+    } catch {
+      product.rating = 0;
+      product.reviewCount = 0;
+    }
+
+    return product;
   },
 
   async createProduct(data) {

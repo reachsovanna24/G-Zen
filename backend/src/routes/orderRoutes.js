@@ -6,7 +6,9 @@ const { verifyToken, requireAdmin, optionalAuth } = require('../middleware/auth'
 // Customer / Public routes
 router.post('/', optionalAuth, orderController.createOrder);
 router.get('/my-orders', verifyToken, orderController.getMyOrders);
+router.get('/my-events', orderController.streamMyOrderEvents);
 router.get('/track/:id', orderController.getOrderById);
+router.get('/events/:orderNumber', orderController.streamOrderEvents);
 router.get('/receipt/:id', orderController.getOrderReceiptHtml);
 router.post('/receipt/:id/resend', orderController.resendOrderReceipt);
 router.get('/verify-payment/:id', orderController.verifyOrderPayment);

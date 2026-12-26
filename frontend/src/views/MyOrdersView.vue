@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
 import api from '../services/api';
@@ -44,8 +44,36 @@ const fetchOrders = async () => {
   }
 };
 
+let ordersEventSource = null;
+
+const connectMyOrdersStream = () => {
+  if (!authStore.isAuthenticated || !authStore.token || typeof EventSource === 'undefined' || ordersEventSource) return;
+  const baseUrl = (api.defaults.baseURL || '/api').replace(/\/+$/, '');
+  ordersEventSource = new EventSource(`${baseUrl}/orders/my-events?token=${encodeURIComponent(authStore.token)}`);
+  ordersEventSource.onmessage = (event) => {
+    try {
+      const updatedOrder = JSON.parse(event.data);
+      if (!updatedOrder?.id) return;
+      const idx = orders.value.findIndex((o) => String(o.id) === String(updatedOrder.id) || o.orderNumber === updatedOrder.orderNumber);
+      if (idx !== -1) {
+        orders.value[idx] = updatedOrder;
+      } else {
+        orders.value.unshift(updatedOrder);
+      }
+    } catch {}
+  };
+};
+
 onMounted(() => {
   fetchOrders();
+  connectMyOrdersStream();
+});
+
+onUnmounted(() => {
+  if (ordersEventSource) {
+    ordersEventSource.close();
+    ordersEventSource = null;
+  }
 });
 </script>
 
@@ -173,6 +201,14 @@ onMounted(() => {
             <span v-else class="text-slate-400">({{ order.paymentStatus }})</span>
 
             <span class="hidden sm:inline">•</span>
+            <router-link
+              :to="`/order-success/${encodeURIComponent(order.orderNumber)}`"
+              class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold text-[10px] border border-emerald-500/30 inline-flex items-center gap-1 transition-all"
+            >
+              <Truck class="w-3 h-3" />
+              <span>{{ langStore.isKhmer ? 'តាមដាន Order' : 'Track Order' }}</span>
+            </router-link>
+
             <a
               :href="`/api/orders/receipt/${encodeURIComponent(order.orderNumber)}`"
               target="_blank"

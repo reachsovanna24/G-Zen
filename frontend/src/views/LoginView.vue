@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
 import GoogleAuthModal from '../components/GoogleAuthModal.vue';
+import { useGoogleAuth } from '../composables/useGoogleAuth';
 import { Smartphone, Lock, User, ArrowRight, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -17,6 +18,10 @@ const showPassword = ref(false);
 const errorMessage = ref('');
 const isLoading = ref(false);
 const isGoogleModalOpen = ref(false);
+
+onMounted(() => {
+  authStore.fetchGoogleConfig();
+});
 
 const handleLogin = async () => {
   errorMessage.value = '';
@@ -51,6 +56,12 @@ const handleGoogleSuccess = (res) => {
     router.push(redirectUrl && !redirectUrl.includes('/admin') && !redirectUrl.includes('/gzenadmin') ? redirectUrl : '/my-orders');
   }
 };
+
+const { googleLoading, googleError, triggerGoogleSignIn } = useGoogleAuth({
+  mode: 'auth',
+  onSuccess: handleGoogleSuccess,
+  openFallbackModal: () => { isGoogleModalOpen.value = true; },
+});
 </script>
 
 <template>
@@ -71,8 +82,9 @@ const handleGoogleSuccess = (res) => {
       <!-- Google Quick Login Option -->
       <button 
         type="button"
-        @click="isGoogleModalOpen = true"
-        class="w-full py-3 px-4 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white border border-slate-700/80 hover:border-slate-600 transition-all shadow-md flex items-center justify-center gap-3 cursor-pointer group hover:scale-[1.01]"
+        :disabled="googleLoading"
+        @click="triggerGoogleSignIn"
+        class="w-full py-3 px-4 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white border border-slate-700/80 hover:border-slate-600 transition-all shadow-md flex items-center justify-center gap-3 cursor-pointer group hover:scale-[1.01] disabled:opacity-50"
       >
         <div class="w-5 h-5 bg-white rounded-full p-0.5 flex items-center justify-center shrink-0 shadow-sm group-hover:scale-110 transition-transform">
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5">
@@ -94,9 +106,9 @@ const handleGoogleSuccess = (res) => {
         <div class="flex-1 h-px bg-slate-800"></div>
       </div>
 
-      <div v-if="errorMessage" class="p-3.5 rounded-xl bg-red-950/80 border border-red-800 text-red-300 text-xs flex items-center gap-2">
+      <div v-if="errorMessage || googleError" class="p-3.5 rounded-xl bg-red-950/80 border border-red-800 text-red-300 text-xs flex items-center gap-2">
         <AlertCircle class="w-4 h-4 shrink-0" />
-        <span>{{ errorMessage }}</span>
+        <span>{{ errorMessage || googleError }}</span>
       </div>
 
       <form @submit.prevent="handleLogin" class="space-y-4 text-xs">

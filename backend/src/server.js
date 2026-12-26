@@ -12,6 +12,10 @@ const settingsRoutes = require('./routes/settingsRoutes');
 const bakongRoutes = require('./routes/bakongRoutes');
 const supabaseRoutes = require('./routes/supabaseRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
+const telegramRoutes = require('./routes/telegramRoutes');
+const promoRoutes = require('./routes/promoRoutes');
+const reviewRoutes = require('./routes/reviewRoutes');
+const telegramService = require('./services/telegramService');
 const { ensureSchema } = require('./config/ensureSchema');
 const path = require('path');
 const fs = require('fs');
@@ -108,6 +112,9 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/bakong', bakongRoutes);
 app.use('/api/supabase', supabaseRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/telegram', telegramRoutes);
+app.use('/api/promos', promoRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -140,6 +147,7 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       console.log(`🚀 G-Zen Phone Store Server running on http://localhost:${PORT}`);
+      telegramService.startTelegramPolling().catch(() => {});
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);

@@ -6,6 +6,7 @@ import { useCartStore } from '../stores/cartStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import { useLanguageStore } from '../stores/languageStore';
 import GoogleAuthModal from '../components/GoogleAuthModal.vue';
+import { useGoogleAuth } from '../composables/useGoogleAuth';
 import api from '../services/api';
 import {
   User,
@@ -227,6 +228,12 @@ const handleGoogleLinked = () => {
     : 'Google account linked to your profile!';
 };
 
+const { googleLoading, triggerGoogleSignIn } = useGoogleAuth({
+  mode: 'link',
+  onSuccess: handleGoogleLinked,
+  openFallbackModal: () => { isGoogleModalOpen.value = true; },
+});
+
 const handleLogout = () => {
   authStore.logout();
   router.push('/');
@@ -408,8 +415,9 @@ const handleLogout = () => {
 
           <button
             type="button"
-            @click="isGoogleModalOpen = true"
-            class="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-white transition-colors cursor-pointer flex items-center justify-center gap-2"
+            :disabled="googleLoading"
+            @click="triggerGoogleSignIn"
+            class="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-white transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <span>
               {{ authStore.user?.googleConnected ? langStore.t('profile.switchGoogleCta') : langStore.t('profile.connectGoogleCta') }}
@@ -704,8 +712,9 @@ const handleLogout = () => {
 
             <button
               type="button"
-              @click="isGoogleModalOpen = true"
-              class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-glow cursor-pointer transition-all shrink-0"
+              :disabled="googleLoading"
+              @click="triggerGoogleSignIn"
+              class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-glow cursor-pointer transition-all shrink-0 disabled:opacity-50"
             >
               {{ authStore.user?.googleConnected ? langStore.t('profile.switchGoogleCta') : langStore.t('profile.connectGoogleCta') }}
             </button>

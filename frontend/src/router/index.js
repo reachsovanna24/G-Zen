@@ -46,6 +46,11 @@ const routes = [
     component: () => import('../views/OrderSuccessView.vue'),
   },
   {
+    path: '/track',
+    name: 'TrackOrder',
+    component: () => import('../views/TrackOrderView.vue'),
+  },
+  {
     path: '/profile',
     name: 'Profile',
     component: () => import('../views/ProfileView.vue'),

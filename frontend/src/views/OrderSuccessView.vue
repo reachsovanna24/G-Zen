@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useLanguageStore } from '../stores/languageStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import api from '../services/api';
 import confetti from 'canvas-confetti';
 import KHQRModal from '../components/KHQRModal.vue';
@@ -20,8 +21,11 @@ import {
   Mail,
   Printer,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  Send
 } from 'lucide-vue-next';
+
+const settingsStore = useSettingsStore();
 
 const route = useRoute();
 const router = useRouter();
@@ -81,6 +85,46 @@ const resendEmailReceipt = async () => {
   }
 };
 
+const isTerminalStatus = (status) => ['Delivered', 'Cancelled', 'Refunded'].includes(status);
+
+let eventSource = null;
+
+const applyRealtimeOrder = (updatedOrder) => {
+  if (!updatedOrder) return;
+  const prevStatus = order.value?.status;
+  const prevPay = order.value?.paymentStatus;
+  order.value = updatedOrder;
+
+  const newlyPaid = prevPay !== 'Paid' && updatedOrder.paymentStatus === 'Paid';
+  const newlyDelivered = prevStatus !== 'Delivered' && updatedOrder.status === 'Delivered';
+  if (newlyPaid || newlyDelivered) {
+    confetti({
+      particleCount: 100,
+      spread: 75,
+      origin: { y: 0.6 }
+    });
+  }
+
+  if (isTerminalStatus(updatedOrder.status) && updatedOrder.paymentStatus === 'Paid') {
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+  }
+};
+
+const connectOrderStream = () => {
+  if (typeof EventSource === 'undefined' || eventSource) return;
+  const baseUrl = (api.defaults.baseURL || '/api').replace(/\/+$/, '');
+  eventSource = new EventSource(`${baseUrl}/orders/events/${encodeURIComponent(orderNumber)}`);
+  eventSource.onmessage = (event) => {
+    try {
+      const updatedOrder = JSON.parse(event.data);
+      applyRealtimeOrder(updatedOrder);
+    } catch {}
+  };
+};
+
 onMounted(async () => {
   try {
     const res = await api.get(`/orders/track/${orderNumber}`);
@@ -93,11 +137,21 @@ onMounted(async () => {
           origin: { y: 0.6 }
         });
       }
+      if (!isTerminalStatus(order.value.status) || order.value.paymentStatus !== 'Paid') {
+        connectOrderStream();
+      }
     }
   } catch (err) {
     console.error('Fetch order detail failed', err);
   } finally {
     loading.value = false;
+  }
+});
+
+onUnmounted(() => {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
   }
 });
 </script>
@@ -151,8 +205,17 @@ onMounted(async () => {
 
       <!-- Live Status Timeline Tracker -->
       <div v-if="order" class="py-5 sm:py-6 border-y border-slate-800/80">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-5 sm:mb-6 text-left sm:text-center">
-          {{ langStore.t('orderSuccess.fulfillmentProgress') }}
+        <div class="flex items-center justify-start sm:justify-center gap-2 mb-5 sm:mb-6">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
+            {{ langStore.t('orderSuccess.fulfillmentProgress') }}
+          </span>
+          <span
+            v-if="!isTerminalStatus(order.status)"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-400"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>LIVE</span>
+          </span>
         </div>
 
         <div class="relative flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 max-w-xl mx-auto">
@@ -295,6 +358,17 @@ onMounted(async () => {
               <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isResendingReceipt }" />
               <span>{{ isResendingReceipt ? langStore.t('orderSuccess.sendingReceiptBtn') : langStore.t('orderSuccess.resendReceiptBtn') }}</span>
             </button>
+
+            <a
+              v-if="settingsStore.settings.telegramBotUsername && order?.orderNumber"
+              :href="`https://t.me/${settingsStore.settings.telegramBotUsername}?start=${encodeURIComponent(order.orderNumber)}`"
+              target="_blank"
+              rel="noopener"
+              class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 font-bold border border-sky-500/30 inline-flex items-center gap-1.5 transition-all"
+            >
+              <Send class="w-3.5 h-3.5" />
+              <span>{{ langStore.isKhmer ? 'តាមដានតាម Telegram' : 'Track on Telegram' }}</span>
+            </a>
           </div>
         </div>
 

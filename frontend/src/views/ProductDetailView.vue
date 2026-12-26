@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useProductStore } from '../stores/productStore';
 import { useCartStore } from '../stores/cartStore';
 import { useLanguageStore } from '../stores/languageStore';
+import { useAuthStore } from '../stores/authStore';
 import api from '../services/api';
 import { 
   ShoppingBag, 
@@ -25,11 +26,22 @@ const router = useRouter();
 const cartStore = useCartStore();
 const productStore = useProductStore();
 const langStore = useLanguageStore();
+const authStore = useAuthStore();
 
 const product = ref(null);
 const loading = ref(true);
 const quantity = ref(1);
 const activeImage = ref('');
+
+// Customer Reviews
+const reviews = ref([]);
+const averageRating = ref(0);
+const totalReviews = ref(0);
+const canReview = ref(false);
+const reviewForm = ref({ rating: 5, comment: '' });
+const isSubmittingReview = ref(false);
+const reviewMessage = ref('');
+const reviewError = ref('');
 
 const handleImageError = (e) => {
   e.target.onerror = null;
@@ -51,10 +63,19 @@ const galleryImages = computed(() => {
 onMounted(async () => {
   try {
     const id = route.params.id;
-    const res = await api.get(`/products/${id}`);
+    const [res, revRes] = await Promise.all([
+      api.get(`/products/${id}`),
+      api.get(`/reviews/${id}`).catch(() => null),
+    ]);
     if (res.success) {
       product.value = res.product;
       activeImage.value = res.product.image;
+    }
+    if (revRes?.success) {
+      reviews.value = revRes.reviews || [];
+      averageRating.value = revRes.averageRating || 0;
+      totalReviews.value = revRes.totalReviews || 0;
+      canReview.value = Boolean(revRes.canReview);
     }
   } catch (err) {
     console.error('Failed to load product detail', err);
@@ -62,6 +83,31 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+const submitReview = async () => {
+  if (!product.value) return;
+  reviewMessage.value = '';
+  reviewError.value = '';
+  if (!reviewForm.value.comment.trim() || reviewForm.value.comment.trim().length < 3) {
+    reviewError.value = langStore.isKhmer ? 'សូមសរសេរមតិយោបល់យ៉ាងតិច ៣ តួអក្សរ' : 'Please write at least 3 characters.';
+    return;
+  }
+  isSubmittingReview.value = true;
+  try {
+    const res = await api.post(`/reviews/${product.value.id}`, reviewForm.value);
+    if (res.success) {
+      reviews.value = res.reviews || [];
+      averageRating.value = res.averageRating || 0;
+      totalReviews.value = res.totalReviews || 0;
+      reviewForm.value = { rating: 5, comment: '' };
+      reviewMessage.value = res.message || 'Review submitted!';
+    }
+  } catch (err) {
+    reviewError.value = err.message || 'Failed to submit review.';
+  } finally {
+    isSubmittingReview.value = false;
+  }
+};
 
 const addToCart = () => {
   if (product.value) {
@@ -152,9 +198,10 @@ const categoryLabel = computed(() => {
               </span>
             </div>
 
-            <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full">
-              <Star class="w-3.5 h-3.5 fill-amber-400" />
-              <span>{{ product.rating || 4.9 }} {{ langStore.isKhmer ? 'ពិន្ទុ' : 'Rating' }}</span>
+            <div class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full" :class="totalReviews > 0 ? 'text-amber-400 bg-amber-400/10' : 'text-slate-400 bg-slate-800/60'">
+              <Star class="w-3.5 h-3.5" :class="totalReviews > 0 ? 'fill-amber-400 text-amber-400' : 'text-slate-500'" />
+              <span v-if="totalReviews > 0">{{ averageRating }} ({{ totalReviews }})</span>
+              <span v-else>{{ langStore.isKhmer ? 'មិនទាន់មានពិន្ទុ' : 'No ratings yet' }}</span>
             </div>
           </div>
 
@@ -219,6 +266,85 @@ const categoryLabel = computed(() => {
             <ShoppingBag class="w-5 h-5" />
             <span>{{ langStore.isKhmer ? 'ដាក់ ' + quantity + ' ក្នុងកន្ត្រក • $' + (product.price * quantity).toLocaleString() : 'Add ' + quantity + ' to Cart • $' + (product.price * quantity).toLocaleString() }}</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer Reviews & Ratings Section -->
+    <div v-if="product" class="mt-10 sm:mt-14 glass-panel rounded-2xl sm:rounded-3xl border border-slate-800 p-5 sm:p-8 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+            <Star class="w-5 h-5 text-amber-400 fill-amber-400" />
+            <span>{{ langStore.isKhmer ? 'ការវាយតម្លៃ និងមតិអតិថិជន' : 'Customer Reviews & Ratings' }}</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            {{ totalReviews > 0
+              ? `${averageRating} / 5.0 ★ (${totalReviews} ${totalReviews === 1 ? 'review' : 'reviews'})`
+              : (langStore.isKhmer ? 'មិនទាន់មានការវាយតម្លៃនៅឡើយទេ' : 'No reviews yet — be the first to review this device!') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Write a Review Form (Verified Buyers Only) -->
+      <div v-if="authStore.isAuthenticated && canReview" class="p-4 sm:p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs">
+        <div class="font-bold text-white">{{ langStore.isKhmer ? 'សរសេរការវាយតម្លៃរបស់អ្នក' : 'Write a Review' }}</div>
+        <div class="flex items-center gap-1.5">
+          <button
+            v-for="s in 5"
+            :key="s"
+            type="button"
+            @click="reviewForm.rating = s"
+            class="p-1 cursor-pointer transition-transform hover:scale-110"
+          >
+            <Star class="w-5 h-5" :class="s <= reviewForm.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-600'" />
+          </button>
+          <span class="ml-2 text-slate-400 font-semibold">{{ reviewForm.rating }} / 5</span>
+        </div>
+        <textarea
+          v-model="reviewForm.comment"
+          rows="2"
+          :placeholder="langStore.isKhmer ? 'ចែករំលែកបទពិសោធន៍របស់អ្នកអំពីទូរស័ព្ទនេះ...' : 'Share your experience with this device...'"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+        ></textarea>
+        <div v-if="reviewError" class="text-red-400 font-semibold">{{ reviewError }}</div>
+        <div v-if="reviewMessage" class="text-emerald-400 font-semibold">{{ reviewMessage }}</div>
+        <button
+          type="button"
+          @click="submitReview"
+          :disabled="isSubmittingReview"
+          class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+        >
+          {{ isSubmittingReview ? '...' : (langStore.isKhmer ? 'ផ្ញើការវាយតម្លៃ' : 'Submit Review') }}
+        </button>
+      </div>
+      <div v-else-if="authStore.isAuthenticated && !canReview" class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+        {{ langStore.isKhmer
+          ? 'មានតែអតិថិជនដែលបានទិញទំនិញនេះប៉ុណ្ណោះ ទើបអាចវាយតម្លៃ (Rating) បាន។'
+          : 'Only customers who have purchased this product can leave a rating and review.' }}
+      </div>
+      <div v-else class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 flex items-center justify-between gap-3">
+        <span>{{ langStore.isKhmer ? 'សូមចូលគណនីដើម្បីសរសេរការវាយតម្លៃ' : 'Sign in to write a review for this product.' }}</span>
+        <router-link :to="`/login?redirect=${encodeURIComponent(route.fullPath)}`" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold shrink-0">
+          {{ langStore.isKhmer ? 'ចូលគណនី' : 'Sign In' }}
+        </router-link>
+      </div>
+
+      <!-- Reviews List -->
+      <div v-if="reviews.length" class="space-y-3">
+        <div v-for="rev in reviews" :key="rev.id" class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white">{{ rev.userName }}</span>
+              <span v-if="rev.verifiedBuyer" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">
+                ✓ Verified Buyer
+              </span>
+            </div>
+            <div class="flex items-center gap-0.5">
+              <Star v-for="s in 5" :key="s" class="w-3.5 h-3.5" :class="s <= rev.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-700'" />
+            </div>
+          </div>
+          <p class="text-slate-300 leading-relaxed">{{ rev.comment }}</p>
         </div>
       </div>
     </div>

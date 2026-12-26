@@ -158,9 +158,10 @@ const toggleFav = () => {
       <div>
         <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
           <span class="font-medium text-emerald-400">{{ categoryLabel }}</span>
-          <div class="flex items-center gap-1 text-amber-400 font-semibold">
-            <Star class="w-3 h-3 fill-amber-400 text-amber-400" />
-            <span>{{ product.rating || 4.8 }}</span>
+          <div class="flex items-center gap-1 font-semibold" :class="product.reviewCount > 0 ? 'text-amber-400' : 'text-slate-500'">
+            <Star class="w-3 h-3" :class="product.reviewCount > 0 ? 'fill-amber-400 text-amber-400' : 'text-slate-600'" />
+            <span v-if="product.reviewCount > 0">{{ product.rating }} ({{ product.reviewCount }})</span>
+            <span v-else class="text-[10px]">{{ langStore.isKhmer ? 'មិនទាន់មាន' : 'No ratings' }}</span>
           </div>
         </div>
 

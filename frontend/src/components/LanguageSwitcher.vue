@@ -42,6 +42,13 @@ const languages = [
     shortName: 'KH',
     nativeName: 'ភាសាខ្មែរ',
     flagTitle: 'Cambodia / Khmer Flag',
+  },
+  {
+    code: 'zh',
+    name: 'Chinese',
+    shortName: 'ZH',
+    nativeName: '中文',
+    flagTitle: 'China / Chinese Flag',
   }
 ];
 
@@ -134,6 +141,27 @@ const selectLang = (code) => {
         </svg>
         <span class="tracking-wide">ភាសាខ្មែរ</span>
       </button>
+
+      <!-- Chinese Option with Flag -->
+      <button
+        type="button"
+        @click="selectLang('zh')"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer"
+        :class="langStore.isChinese 
+          ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold shadow-md shadow-emerald-950/40' 
+          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+        title="切换至中文"
+      >
+        <svg class="w-4 h-3 rounded-[2px] shadow-sm shrink-0 overflow-hidden" viewBox="0 0 60 40" aria-hidden="true">
+          <rect width="60" height="40" fill="#DE2910" />
+          <polygon points="12,5 13.8,10.5 19.6,10.5 14.9,13.9 16.7,19.4 12,16 7.3,19.4 9.1,13.9 4.4,10.5 10.2,10.5" fill="#FFDE00" />
+          <circle cx="23" cy="6" r="1.4" fill="#FFDE00" />
+          <circle cx="26" cy="10" r="1.4" fill="#FFDE00" />
+          <circle cx="26" cy="15" r="1.4" fill="#FFDE00" />
+          <circle cx="23" cy="19" r="1.4" fill="#FFDE00" />
+        </svg>
+        <span class="tracking-wide">中文</span>
+      </button>
     </div>
 
     <!-- VARIANT B: DROPDOWN OR COMPACT TRIGGER -->
@@ -157,7 +185,7 @@ const selectLang = (code) => {
           <span class="font-medium text-xs">English</span>
         </span>
 
-        <span v-else class="flex items-center gap-1.5">
+        <span v-else-if="langStore.isKhmer" class="flex items-center gap-1.5">
           <svg class="w-4 h-3 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 40">
             <rect x="0" y="0" width="60" height="10" fill="#032EA6" />
             <rect x="0" y="10" width="60" height="20" fill="#E00025" />
@@ -174,6 +202,18 @@ const selectLang = (code) => {
             </g>
           </svg>
           <span class="font-medium text-xs">ភាសាខ្មែរ</span>
+        </span>
+
+        <span v-else class="flex items-center gap-1.5">
+          <svg class="w-4 h-3 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 40">
+            <rect width="60" height="40" fill="#DE2910" />
+            <polygon points="12,5 13.8,10.5 19.6,10.5 14.9,13.9 16.7,19.4 12,16 7.3,19.4 9.1,13.9 4.4,10.5 10.2,10.5" fill="#FFDE00" />
+            <circle cx="23" cy="6" r="1.4" fill="#FFDE00" />
+            <circle cx="26" cy="10" r="1.4" fill="#FFDE00" />
+            <circle cx="26" cy="15" r="1.4" fill="#FFDE00" />
+            <circle cx="23" cy="19" r="1.4" fill="#FFDE00" />
+          </svg>
+          <span class="font-medium text-xs">中文</span>
         </span>
 
         <ChevronDown class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="isDropdownOpen ? 'rotate-180' : ''" />
@@ -230,6 +270,27 @@ const selectLang = (code) => {
             <span>ភាសាខ្មែរ</span>
           </div>
           <Check v-if="langStore.isKhmer" class="w-3.5 h-3.5 text-emerald-400" />
+        </button>
+
+        <!-- Chinese -->
+        <button
+          type="button"
+          @click="selectLang('zh')"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors"
+          :class="langStore.isChinese ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'text-slate-300 hover:bg-slate-800/80'"
+        >
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-3 rounded-[2px]" viewBox="0 0 60 40">
+              <rect width="60" height="40" fill="#DE2910" />
+              <polygon points="12,5 13.8,10.5 19.6,10.5 14.9,13.9 16.7,19.4 12,16 7.3,19.4 9.1,13.9 4.4,10.5 10.2,10.5" fill="#FFDE00" />
+              <circle cx="23" cy="6" r="1.4" fill="#FFDE00" />
+              <circle cx="26" cy="10" r="1.4" fill="#FFDE00" />
+              <circle cx="26" cy="15" r="1.4" fill="#FFDE00" />
+              <circle cx="23" cy="19" r="1.4" fill="#FFDE00" />
+            </svg>
+            <span>中文</span>
+          </div>
+          <Check v-if="langStore.isChinese" class="w-3.5 h-3.5 text-emerald-400" />
         </button>
       </div>
     </div>

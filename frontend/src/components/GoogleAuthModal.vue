@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, watch, onMounted, computed, nextTick } from 'vue';
 import { useAuthStore } from '../stores/authStore';
 import { useLanguageStore } from '../stores/languageStore';
 import { 
@@ -53,6 +53,8 @@ const isLoading = ref(false);
 const connectingEmail = ref('');
 const errorMessage = ref('');
 const successMessage = ref('');
+const googleButtonRef = ref(null);
+const gsiReady = ref(false);
 
 const googleOAuthEnabled = computed(() => authStore.googleConfig.googleOAuthEnabled);
 const googleClientId = computed(() => authStore.googleConfig.clientId);
@@ -79,7 +81,95 @@ const syncBrowserAccounts = () => {
   }
 };
 
-// Trigger official Google OAuth 2.0 browser popup when Client ID is configured
+const ensureGoogleGsiLoaded = async (timeoutMs = 5000) => {
+  if (window.google?.accounts?.id && window.google?.accounts?.oauth2) {
+    return true;
+  }
+
+  if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+  }
+
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (window.google?.accounts?.id && window.google?.accounts?.oauth2) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return Boolean(window.google?.accounts?.id || window.google?.accounts?.oauth2);
+};
+
+const handleGoogleCredentialResponse = async (response) => {
+  if (!response?.credential) {
+    errorMessage.value = 'Google sign-in did not return a valid credential.';
+    return;
+  }
+
+  errorMessage.value = '';
+  successMessage.value = '';
+  isLoading.value = true;
+  connectingEmail.value = 'google-oauth';
+
+  try {
+    const action = props.mode === 'link'
+      ? authStore.linkGoogleAccount({ credential: response.credential })
+      : authStore.googleConnect({ credential: response.credential });
+    const res = await action;
+    if (res.success) {
+      successMessage.value = langStore.isKhmer
+        ? `បានភ្ជាប់គណនី Google ដោយជោគជ័យ៖ ${res.user.name}`
+        : `Connected with Google as ${res.user.name}!`;
+      setTimeout(() => {
+        emit('success', res);
+        emit('close');
+      }, 650);
+    }
+  } catch (err) {
+    errorMessage.value = err.message || 'Failed to verify Google account.';
+  } finally {
+    isLoading.value = false;
+    connectingEmail.value = '';
+  }
+};
+
+const renderGoogleSignInButton = async () => {
+  if (!googleOAuthEnabled.value || !googleClientId.value) return;
+
+  const loaded = await ensureGoogleGsiLoaded();
+  gsiReady.value = loaded;
+  if (!loaded || !window.google?.accounts?.id) return;
+
+  await nextTick();
+  if (!googleButtonRef.value) return;
+
+  try {
+    googleButtonRef.value.innerHTML = '';
+    window.google.accounts.id.initialize({
+      client_id: googleClientId.value,
+      callback: handleGoogleCredentialResponse,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
+    window.google.accounts.id.renderButton(googleButtonRef.value, {
+      theme: 'outline',
+      size: 'large',
+      type: 'standard',
+      shape: 'pill',
+      text: props.mode === 'link' ? 'continue_with' : 'signin_with',
+      logo_alignment: 'left',
+      width: Math.min(340, googleButtonRef.value.clientWidth || 320),
+    });
+  } catch (err) {
+    console.warn('Google renderButton error:', err);
+  }
+};
+
+// Trigger official Google OAuth 2.0 browser popup synchronously on user click
 const launchRealGooglePopup = () => {
   errorMessage.value = '';
   if (!googleClientId.value) {
@@ -150,9 +240,8 @@ watch(() => props.isOpen, async (open) => {
     } else if (props.mode === 'link') {
       customEmail.value = '';
     }
-    // If real Google OAuth Client ID is configured, automatically open Google's browser chooser
-    if (googleOAuthEnabled.value && window.google?.accounts?.oauth2) {
-      launchRealGooglePopup();
+    if (googleOAuthEnabled.value) {
+      await renderGoogleSignInButton();
     }
   }
 });
@@ -309,6 +398,18 @@ const handleClose = () => {
 
       <!-- REAL GOOGLE OAUTH POPUP LAUNCHER (When Client ID is configured) -->
       <div v-if="googleOAuthEnabled" class="space-y-4">
+        <!-- Official Google Identity Services Button -->
+        <div class="flex flex-col items-center gap-3">
+          <div ref="googleButtonRef" class="flex justify-center min-h-[44px] w-full"></div>
+          <div class="flex items-center gap-2 w-full">
+            <div class="flex-1 h-px bg-slate-800"></div>
+            <span class="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+              {{ langStore.isKhmer ? 'ឬ' : 'OR' }}
+            </span>
+            <div class="flex-1 h-px bg-slate-800"></div>
+          </div>
+        </div>
+
         <button 
           type="button"
           :disabled="isLoading"
@@ -500,8 +601,15 @@ const handleClose = () => {
       </div>
 
       <!-- Google Privacy & Consent Note -->
-      <div class="pt-3 border-t border-slate-800 text-[11px] text-slate-500 text-center leading-relaxed">
+      <div class="pt-3 border-t border-slate-800 text-[11px] text-slate-500 text-center leading-relaxed space-y-2">
         <p>{{ langStore.t('auth.googleConsentText') }}</p>
+        <div
+          v-if="!googleOAuthEnabled"
+          class="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 text-amber-300/90 text-[10px] text-left leading-relaxed"
+        >
+          <span class="font-bold">Google Account Chooser Popup Inactive:</span>
+          Add <code class="px-1 py-0.5 rounded bg-slate-950 text-amber-200">GOOGLE_CLIENT_ID</code> in <code class="px-1 py-0.5 rounded bg-slate-950 text-amber-200">backend/.env</code> or Admin Settings to open the official <span class="font-mono">accounts.google.com</span> chooser popup.
+        </div>
       </div>
     </div>
   </div>

@@ -1,4 +1,5 @@
 const { repairService } = require('../services/dataService');
+const telegramService = require('../services/telegramService');
 
 exports.createBooking = async (req, res) => {
   try {
@@ -31,6 +32,10 @@ exports.createBooking = async (req, res) => {
       preferredDate: preferredDate || new Date().toISOString().split('T')[0],
       status: 'Received',
     });
+
+    try {
+      await telegramService.sendRepairBookingAlert(booking);
+    } catch {}
 
     return res.status(201).json({
       success: true,
@@ -127,6 +132,10 @@ exports.createWalkinBooking = async (req, res) => {
       preferredDate: new Date().toISOString().split('T')[0],
       status: status || 'Received',
     });
+
+    try {
+      await telegramService.sendRepairBookingAlert(booking);
+    } catch {}
 
     return res.status(201).json({
       success: true,

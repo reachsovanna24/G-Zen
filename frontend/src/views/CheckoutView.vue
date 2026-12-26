@@ -7,6 +7,7 @@ import { useLanguageStore } from '../stores/languageStore';
 import api from '../services/api';
 import KHQRModal from '../components/KHQRModal.vue';
 import GoogleAuthModal from '../components/GoogleAuthModal.vue';
+import { useGoogleAuth } from '../composables/useGoogleAuth';
 import { 
   ShoppingBag, 
   MapPin, 
@@ -69,10 +70,10 @@ const shippingData = ref({
 // Synchronize if user changes (including saved Profile defaults)
 watch(() => authStore.user, (u) => {
   if (u) {
-    shippingData.value.fullName = u.name || '';
-    shippingData.value.phone = u.phone || '';
-    shippingData.value.receiptEmail = u.email || shippingData.value.receiptEmail || '';
-    shippingData.value.addressNote = u.address || '';
+    shippingData.value.fullName = u.role === 'admin' ? '' : (u.name || '');
+    shippingData.value.phone = u.role === 'admin' ? '' : (u.phone || '');
+    shippingData.value.receiptEmail = u.role === 'admin' ? '' : (u.email || shippingData.value.receiptEmail || '');
+    shippingData.value.addressNote = u.role === 'admin' ? '' : (u.address || '');
     if (u.defaultDistrict && cartStore.districts.includes(u.defaultDistrict)) {
       shippingData.value.district = u.defaultDistrict;
       cartStore.setDistrict(u.defaultDistrict);
@@ -91,6 +92,50 @@ const isGoogleModalOpen = ref(false);
 const showGuestPassword = ref(false);
 const showLoginPassword = ref(false);
 
+const promoInput = ref('');
+const appliedPromo = ref(null);
+const promoLoading = ref(false);
+const promoError = ref('');
+
+const finalTotal = computed(() => {
+  const discount = appliedPromo.value ? Number(appliedPromo.value.discountAmount || 0) : 0;
+  return Math.max(0.01, parseFloat((cartStore.total - discount).toFixed(2)));
+});
+
+const applyPromoCode = async () => {
+  promoError.value = '';
+  const code = promoInput.value.trim().toUpperCase();
+  if (!code) {
+    promoError.value = langStore.isKhmer ? 'សូមបញ្ចូលកូដបញ្ចុះតម្លៃ' : 'Please enter a promo code.';
+    return;
+  }
+  promoLoading.value = true;
+  try {
+    const res = await api.post('/promos/validate', {
+      code,
+      subtotal: cartStore.subtotal,
+    });
+    if (res.success) {
+      appliedPromo.value = {
+        code: res.code,
+        discountAmount: res.discountAmount,
+        message: res.message,
+      };
+    }
+  } catch (err) {
+    appliedPromo.value = null;
+    promoError.value = err.message || 'Invalid promo code.';
+  } finally {
+    promoLoading.value = false;
+  }
+};
+
+const removePromoCode = () => {
+  appliedPromo.value = null;
+  promoInput.value = '';
+  promoError.value = '';
+};
+
 const paymentNotice = ref(null);
 
 const handleGoogleCheckoutSuccess = (res) => {
@@ -98,6 +143,12 @@ const handleGoogleCheckoutSuccess = (res) => {
   // authStore already has the updated user & token
   // shippingData will automatically be populated by watch(() => authStore.user)
 };
+
+const { googleLoading, triggerGoogleSignIn } = useGoogleAuth({
+  mode: 'auth',
+  onSuccess: handleGoogleCheckoutSuccess,
+  openFallbackModal: () => { isGoogleModalOpen.value = true; },
+});
 
 const setPayment = (method) => {
   cartStore.setPaymentMethod(method);
@@ -270,6 +321,7 @@ const processOrder = async () => {
       paymentMethod: cartStore.paymentMethod,
       transactionRef: shippingData.value.abaTransactionRef || null,
       notes: shippingData.value.notes,
+      promoCode: appliedPromo.value?.code || undefined,
     };
 
     const res = await api.post('/orders', payload);
@@ -394,8 +446,9 @@ const processOrder = async () => {
             </div>
             <button 
               type="button"
-              @click="isGoogleModalOpen = true"
-              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer shrink-0 hover:scale-[1.02]"
+              :disabled="googleLoading"
+              @click="triggerGoogleSignIn"
+              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer shrink-0 hover:scale-[1.02] disabled:opacity-50"
             >
               <span>{{ langStore.t('auth.continueWithGoogle') }}</span>
               <ArrowRight class="w-4 h-4" />
@@ -950,6 +1003,38 @@ const processOrder = async () => {
             </div>
           </div>
 
+          <!-- Promo Code Input -->
+          <div class="pt-3 border-t border-slate-800 space-y-2 text-xs">
+            <div class="flex gap-2">
+              <input
+                v-model="promoInput"
+                type="text"
+                :disabled="Boolean(appliedPromo)"
+                :placeholder="langStore.isKhmer ? 'កូដបញ្ចុះតម្លៃ (ឧ. GZEN10)' : 'Promo code (e.g. GZEN10)'"
+                class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white uppercase font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
+              />
+              <button
+                v-if="!appliedPromo"
+                type="button"
+                @click="applyPromoCode"
+                :disabled="promoLoading"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold border border-slate-700 cursor-pointer disabled:opacity-50"
+              >
+                {{ promoLoading ? '...' : (langStore.isKhmer ? 'ប្រើកូដ' : 'Apply') }}
+              </button>
+              <button
+                v-else
+                type="button"
+                @click="removePromoCode"
+                class="px-3.5 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/60 text-red-300 font-bold border border-red-800/60 cursor-pointer"
+              >
+                {{ langStore.isKhmer ? 'ដកចេញ' : 'Remove' }}
+              </button>
+            </div>
+            <div v-if="promoError" class="text-[11px] text-red-400">{{ promoError }}</div>
+            <div v-if="appliedPromo" class="text-[11px] text-emerald-400 font-semibold">{{ appliedPromo.message }}</div>
+          </div>
+
           <!-- Price breakdown -->
           <div class="pt-4 border-t border-slate-800 space-y-2 text-xs">
             <div class="flex justify-between text-slate-400">
@@ -960,9 +1045,13 @@ const processOrder = async () => {
               <span class="truncate">{{ langStore.t('cart.deliveryFee') }} ({{ cartStore.deliveryMethod }} • {{ cartStore.selectedDistrict }})</span>
               <span class="text-emerald-400 font-semibold shrink-0">{{ cartStore.deliveryFee === 0 ? 'FREE ($0.00)' : `$${cartStore.deliveryFee.toFixed(2)}` }}</span>
             </div>
+            <div v-if="appliedPromo" class="flex justify-between items-center text-emerald-400 font-semibold">
+              <span>{{ langStore.isKhmer ? 'បញ្ចុះតម្លៃ' : 'Discount' }} ({{ appliedPromo.code }})</span>
+              <span>-${{ Number(appliedPromo.discountAmount).toFixed(2) }}</span>
+            </div>
             <div class="flex justify-between text-base font-extrabold text-white pt-2 border-t border-slate-800">
               <span>{{ langStore.t('common.total') }}</span>
-              <span class="text-emerald-400">${{ cartStore.total.toLocaleString() }}</span>
+              <span class="text-emerald-400">${{ finalTotal.toLocaleString() }}</span>
             </div>
           </div>
 
@@ -978,7 +1067,7 @@ const processOrder = async () => {
             class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm shadow-glow flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <span v-if="!isSubmitting">
-              {{ cartStore.paymentMethod === 'KHQR' ? (langStore.isKhmer ? 'ស្កេនបាគង KHQR & បញ្ជាទិញ' : 'Scan KHQR & Place Order') : (langStore.isKhmer ? 'បញ្ជាក់ការបញ្ជាទិញ ($' + cartStore.total.toLocaleString() + ')' : 'Confirm Order ($' + cartStore.total.toLocaleString() + ')') }}
+              {{ cartStore.paymentMethod === 'KHQR' ? (langStore.isKhmer ? 'ស្កេនបាគង KHQR & បញ្ជាទិញ' : 'Scan KHQR & Place Order') : (langStore.isKhmer ? 'បញ្ជាក់ការបញ្ជាទិញ ($' + finalTotal.toLocaleString() + ')' : 'Confirm Order ($' + finalTotal.toLocaleString() + ')') }}
             </span>
             <span v-else>{{ langStore.t('checkout.processing') }}</span>
             <ArrowRight class="w-4 h-4" />

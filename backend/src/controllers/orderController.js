@@ -1,5 +1,9 @@
+const jwt = require('jsonwebtoken');
 const bakongService = require('../services/bakongService');
 const emailService = require('../services/emailService');
+const telegramService = require('../services/telegramService');
+const promoController = require('./promoController');
+const { orderEventBus, emitOrderUpdate } = require('../services/orderEvents');
 const { orderService, productService } = require('../services/dataService');
 const { Order } = require('../models');
 
@@ -69,6 +73,7 @@ exports.createOrder = async (req, res) => {
       deliveryMethod: bodyDeliveryMethod,
       transactionRef,
       notes,
+      promoCode,
     } = req.body;
 
     if (!items || !items.length) {
@@ -86,6 +91,7 @@ exports.createOrder = async (req, res) => {
     // Validate items and calculate subtotal
     let subtotal = 0;
     const validatedItems = [];
+    const lowStockItems = [];
 
     for (const item of items) {
       const prodId = item.productId || item.product || item.id;
@@ -96,6 +102,13 @@ exports.createOrder = async (req, res) => {
       const prodName = item.name || (product ? product.name : 'Phone Accessory');
 
       subtotal += unitPrice * qty;
+
+      if (product && product.stock !== undefined && product.stock !== null) {
+        const remainingStock = Math.max(0, Number(product.stock) - qty);
+        if (remainingStock <= 2) {
+          lowStockItems.push({ name: prodName, remainingStock });
+        }
+      }
 
       validatedItems.push({
         productId: prodId,
@@ -109,13 +122,23 @@ exports.createOrder = async (req, res) => {
 
     const receiptEmail = (shippingAddress.receiptEmail || shippingAddress.email || (req.user ? req.user.email : '') || '').trim().toLowerCase();
 
-    // Calculate delivery fee based on courier method & location
+    // Calculate delivery fee & optional promo discount
     const deliveryFee = calculateDeliveryFee(shippingAddress.district, deliveryMethod);
-    const totalAmount = parseFloat((subtotal + deliveryFee).toFixed(2));
+    let discountAmount = 0;
+    let appliedPromoCode = '';
+    if (promoCode && String(promoCode).trim()) {
+      const promoRes = await promoController.evaluatePromoByCode(promoCode, subtotal);
+      if (promoRes.valid) {
+        discountAmount = promoRes.discountAmount;
+        appliedPromoCode = promoRes.promo.code;
+      }
+    }
+    const totalAmount = Math.max(0.01, parseFloat((subtotal + deliveryFee - discountAmount).toFixed(2)));
     const normalizedShippingAddress = {
       ...shippingAddress,
       deliveryMethod,
       ...(receiptEmail ? { receiptEmail } : {}),
+      ...(appliedPromoCode ? { promoCode: appliedPromoCode, discountAmount } : {}),
     };
 
     // Order number generation
@@ -165,7 +188,11 @@ exports.createOrder = async (req, res) => {
       notes: notes || '',
     });
 
-    // Send digital email receipt automatically on order creation
+    if (appliedPromoCode) {
+      promoController.incrementPromoUsage(appliedPromoCode).catch(() => {});
+    }
+
+    // Send digital email receipt once on order creation
     let receiptNotification = null;
     try {
       receiptNotification = await emailService.sendOrderReceiptEmail(order, {
@@ -188,12 +215,24 @@ exports.createOrder = async (req, res) => {
       console.warn('[Order Controller] Receipt email warning:', mailErr.message);
     }
 
+    // Send Telegram order confirmation to store bot/chat
+    let telegramNotification = null;
+    try {
+      telegramNotification = await telegramService.sendOrderConfirmation(order, {
+        event: order.paymentStatus === 'Paid' ? 'paid' : 'created',
+      });
+      if (lowStockItems.length > 0) {
+        await telegramService.sendLowStockAlerts(lowStockItems);
+      }
+    } catch {}
+
     return res.status(201).json({
       success: true,
       message: 'Order placed successfully! Thank you for shopping with G-Zen Phone Store.',
       order,
       khqr: bakongService.sanitizePublicKhqr(khqrData),
       receiptNotification,
+      telegramNotification,
     });
   } catch (error) {
     console.error('Create order error:', error);
@@ -257,24 +296,16 @@ exports.updateOrderStatus = async (req, res) => {
 
     if (paymentJustConfirmed || orderProgressed) {
       try {
-        receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
-          isPaymentConfirmation: updated.paymentStatus === 'Paid',
+        await telegramService.sendOrderConfirmation(updated, {
+          event: paymentJustConfirmed ? 'paid' : 'status',
         });
-        if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
-          const updatedShipping = {
-            ...(updated.shippingAddress || {}),
-            receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
-            receiptSent: Boolean(receiptNotification.sent),
-            receiptMode: receiptNotification.mode || 'preview',
-            receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
-            receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
-          };
-          updated = await orderService.updateOrder(updated.id, { shippingAddress: updatedShipping }) || updated;
-        }
-      } catch (mailErr) {
-        console.warn('[Order Controller] Admin confirmation receipt warning:', mailErr.message);
-      }
+        await telegramService.notifyCustomerTelegram(updated, {
+          event: paymentJustConfirmed ? 'paid' : 'status',
+        });
+      } catch {}
     }
+
+    emitOrderUpdate(updated);
 
     return res.status(200).json({
       success: true,
@@ -487,24 +518,13 @@ exports.verifyOrderPayment = async (req, res) => {
         settlementData: settlement.data,
       });
 
-      let receiptNotification = null;
+      let telegramNotification = null;
       try {
-        receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
-          isPaymentConfirmation: true,
-        });
-        if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
-          await orderService.updateOrder(updated.id, {
-            shippingAddress: {
-              ...(updated.shippingAddress || {}),
-              receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
-              receiptSent: Boolean(receiptNotification.sent),
-              receiptMode: receiptNotification.mode || 'preview',
-              receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
-              receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
-            },
-          });
-        }
+        telegramNotification = await telegramService.sendOrderConfirmation(updated, { event: 'paid' });
+        await telegramService.notifyCustomerTelegram(updated, { event: 'paid' });
       } catch {}
+
+      emitOrderUpdate(updated);
 
       return res.status(200).json({
         success: true,
@@ -512,7 +532,8 @@ exports.verifyOrderPayment = async (req, res) => {
         status: 'PAID',
         order: updated,
         settlement: settlement.data,
-        receiptNotification,
+        receiptNotification: null,
+        telegramNotification,
         message: 'Payment verified and auto-confirmed on NBC ledger!',
       });
     }
@@ -560,24 +581,12 @@ exports.simulateOrderPayment = async (req, res) => {
       settlementData: mockSettlement,
     });
 
-    let receiptNotification = null;
+    let telegramNotification = null;
     try {
-      receiptNotification = await emailService.sendOrderReceiptEmail(updated, {
-        isPaymentConfirmation: true,
-      });
-      if (receiptNotification && (receiptNotification.sent || receiptNotification.recipientEmail)) {
-        await orderService.updateOrder(updated.id, {
-          shippingAddress: {
-            ...(updated.shippingAddress || {}),
-            receiptEmail: receiptNotification.recipientEmail || updated.shippingAddress?.receiptEmail || '',
-            receiptSent: Boolean(receiptNotification.sent),
-            receiptMode: receiptNotification.mode || 'preview',
-            receiptSentAt: receiptNotification.sentAt || new Date().toISOString(),
-            receiptPreviewUrl: receiptNotification.previewUrl || updated.shippingAddress?.receiptPreviewUrl || null,
-          },
-        });
-      }
+      telegramNotification = await telegramService.sendOrderConfirmation(updated, { event: 'paid' });
     } catch {}
+
+    emitOrderUpdate(updated);
 
     return res.status(200).json({
       success: true,
@@ -585,7 +594,8 @@ exports.simulateOrderPayment = async (req, res) => {
       status: 'PAID',
       order: updated,
       settlement: mockSettlement,
-      receiptNotification,
+      receiptNotification: null,
+      telegramNotification,
       message: 'Simulated payment verified and auto-confirmed successfully on NBC ledger.',
     });
   } catch (error) {
@@ -723,4 +733,74 @@ exports.resendOrderReceipt = async (req, res) => {
     console.error('Resend receipt error:', error);
     return res.status(500).json({ success: false, message: 'Failed to resend receipt email: ' + error.message });
   }
+};
+
+/**
+ * Real-time Server-Sent Events (SSE) stream for a specific orderNumber
+ */
+exports.streamOrderEvents = (req, res) => {
+  const targetOrderNum = String(req.params.orderNumber || '').trim().toUpperCase();
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(': connected\n\n');
+
+  const onOrderUpdated = (updatedOrder) => {
+    if (!updatedOrder) return;
+    if (String(updatedOrder.orderNumber || '').toUpperCase() === targetOrderNum) {
+      res.write(`data: ${JSON.stringify(updatedOrder)}\n\n`);
+    }
+  };
+
+  orderEventBus.on('order:updated', onOrderUpdated);
+  const heartbeat = setInterval(() => {
+    res.write(': ping\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    orderEventBus.off('order:updated', onOrderUpdated);
+  });
+};
+
+/**
+ * Real-time Server-Sent Events (SSE) stream for all orders belonging to the authenticated user
+ */
+exports.streamMyOrderEvents = (req, res) => {
+  const token = String(req.query.token || '').trim();
+  const secret = process.env.JWT_SECRET || 'gzen_phone_store_jwt_secret_phnom_penh_2026';
+  let userId = null;
+
+  try {
+    const decoded = jwt.verify(token, secret);
+    userId = decoded?.id;
+  } catch {
+    return res.status(401).json({ success: false, message: 'Unauthorized SSE stream.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(': connected\n\n');
+
+  const onOrderUpdated = (updatedOrder) => {
+    if (!updatedOrder) return;
+    if (String(updatedOrder.userId || '') === String(userId)) {
+      res.write(`data: ${JSON.stringify(updatedOrder)}\n\n`);
+    }
+  };
+
+  orderEventBus.on('order:updated', onOrderUpdated);
+  const heartbeat = setInterval(() => {
+    res.write(': ping\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    orderEventBus.off('order:updated', onOrderUpdated);
+  });
 };
